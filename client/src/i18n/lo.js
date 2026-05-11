@@ -53,7 +53,7 @@ export default {
     autoActions: 'ການດຳເນີນການຕໍ່ໄປນີ້ຈະເຮັດໂດຍອັດຕະໂນມັດ:', lockAccount: 'ລັອກບັນຊີລະບົບ', revokeLicense: 'ຖອນໃບອະນຸຍາດ O365', markInactive: 'ໝາຍເປັນ Inactive ໃນລາຍຊື່ພະນັກງານ',
     noOnboarding: 'ບໍ່ພົບຄຳຮ້ອງ Onboarding', noOffboarding: 'ບໍ່ພົບຄຳຮ້ອງ Offboarding',
     loadObError: 'ຂໍ້ຜິດພາດໃນການໂຫຼດ Onboarding', loadOffError: 'ຂໍ້ຜິດພາດໃນການໂຫຼດ Offboarding', obSent: 'ສົ່ງຄຳຮ້ອງ Onboarding ໃຫ້ IT ສຳເລັດແລ້ວ', emailRequired: 'ກະລຸນາປ້ອນອີເມລບັນຊີ', obCompleteMsg: 'ສຳເລັດແລ້ວ — ບັນຊີ ແລະ ໃບອະນຸຍາດ O365 ຖືກສ້າງແລ້ວ!',
-    createNew: 'ສ້າງຄຳຮ້ອງໃໝ່', createOffboard: 'ສ້າງຄຳຮ້ອງ Offboard', createdBy: 'ສ້າງໂດຍ' },
+    createNew: 'ສ້າງຄຳຮ້ອງໃໝ່', createOffboard: 'ສ້າງຄຳຮ້ອງ Offboard', createdBy: 'ສ້າງໂດຍ',
     stage: { pending_approval:'ລໍຖ້າການອະນຸມັດ', approved:'ອະນຸມັດແລ້ວ', forwarded_it:'ກຳລັງດຳເນີນ - IT', forwarded_maint:'ກຳລັງດຳເນີນ - ບຳລຸງຮັກສາ', forwarded_admin:'ກຳລັງດຳເນີນ - Admin', forwarded_external:'ກຳລັງດຳເນີນ - ພາຍນອກ', resolved:'ສຳເລັດແລ້ວ', rejected:'ຖືກປະຕິເສດ' },
     action: { submitted:'📤 ສົ່ງຄຳຮ້ອງແລ້ວ', approved:'✅ ອະນຸມັດແລ້ວ', rejected:'❌ ປະຕິເສດແລ້ວ', forwarded:'📨 ສົ່ງຕໍ່ໃຫ້', resolved:'🎉 ສຳເລັດແລ້ວ', commented:'💬 ເພີ່ມໝາຍເຫດ' }
   }

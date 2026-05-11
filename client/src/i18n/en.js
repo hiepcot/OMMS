@@ -53,7 +53,7 @@ export default {
     autoActions: 'The following will be done automatically:', lockAccount: 'Lock system account', revokeLicense: 'Revoke O365 license', markInactive: 'Mark as Inactive in staff list',
     noOnboarding: 'No Onboarding requests found', noOffboarding: 'No Offboarding requests found',
     loadObError: 'Failed to load onboarding', loadOffError: 'Failed to load offboarding', obSent: 'Onboarding request sent to IT', emailRequired: 'Please enter account email', obCompleteMsg: 'Completed — account and O365 license provisioned!',
-    createNew: 'Create New Request', createOffboard: 'Create Offboard Request', createdBy: 'Created by' },
+    createNew: 'Create New Request', createOffboard: 'Create Offboard Request', createdBy: 'Created by',
     stage: { pending_approval:'Dept Approval', approved:'Approved', forwarded_it:'Processing - IT', forwarded_maint:'Processing - Maint', forwarded_admin:'Processing - Admin', forwarded_external:'Processing - External', resolved:'Resolved', rejected:'Rejected' },
     action: { submitted:'📤 Request submitted', approved:'✅ Approved', rejected:'❌ Rejected', forwarded:'📨 Forwarded to', resolved:'🎉 Resolved', commented:'💬 Note added' }
   }
