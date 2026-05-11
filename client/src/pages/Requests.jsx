@@ -572,7 +572,7 @@ export default function Requests() {
                     <div style={{ background:'var(--surface-2)', borderRadius:8, padding:'10px 14px' }}>
                       <div style={{ display:'flex', justifyContent:'space-between', alignItems:'flex-start', marginBottom:4 }}>
                         <span style={{ fontWeight:600, fontSize:'0.82rem' }}>
-                          {ACTION_LABEL[w.action] || w.action}
+                          {ACTION_LABEL(t)[w.action] || w.action}
                           {w.forwarded_to && ` ${w.forwarded_to}`}
                         </span>
                         <span style={{ fontSize:'0.7rem', color:'var(--text-muted)', flexShrink:0, marginLeft:8 }}>
