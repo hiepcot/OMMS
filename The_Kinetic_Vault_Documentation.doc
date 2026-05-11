@@ -1,0 +1,988 @@
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+xmlns:w="urn:schemas-microsoft-com:office:word"
+xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="UTF-8">
+<meta name="ProgId" content="Word.Document">
+<meta name="Generator" content="Microsoft Word 15">
+<meta name="Originator" content="Microsoft Word 15">
+<!--[if gte mso 9]>
+<xml>
+<o:DocumentProperties>
+  <o:Title>The Kinetic Vault — Tài Liệu Dự Án</o:Title>
+  <o:Author>Antigravity AI Assistant</o:Author>
+  <o:Created>2026-04-22T10:44:00Z</o:Created>
+</o:DocumentProperties>
+<o:OfficeDocumentSettings>
+  <o:AllowPNG/>
+</o:OfficeDocumentSettings>
+</xml>
+<![endif]-->
+<style>
+@page {
+  size: A4;
+  margin: 2.5cm 2cm 2.5cm 2.5cm;
+  mso-header-margin: 1cm;
+  mso-footer-margin: 1cm;
+}
+
+body {
+  font-family: 'Segoe UI', Arial, sans-serif;
+  font-size: 11pt;
+  line-height: 1.6;
+  color: #1a1a2e;
+}
+
+h1 {
+  font-size: 22pt;
+  color: #0f3460;
+  text-align: center;
+  border-bottom: 3px solid #0f3460;
+  padding-bottom: 10pt;
+  margin-top: 40pt;
+  margin-bottom: 20pt;
+  page-break-before: always;
+}
+
+h1:first-of-type {
+  page-break-before: avoid;
+}
+
+h2 {
+  font-size: 16pt;
+  color: #16213e;
+  border-bottom: 1.5px solid #e0e0e0;
+  padding-bottom: 6pt;
+  margin-top: 24pt;
+  margin-bottom: 12pt;
+}
+
+h3 {
+  font-size: 13pt;
+  color: #1a1a2e;
+  margin-top: 18pt;
+  margin-bottom: 8pt;
+}
+
+h4 {
+  font-size: 11pt;
+  color: #333;
+  margin-top: 12pt;
+  margin-bottom: 6pt;
+  font-style: italic;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  margin: 10pt 0 16pt 0;
+  font-size: 10pt;
+}
+
+th {
+  background-color: #0f3460;
+  color: white;
+  padding: 8pt 10pt;
+  text-align: left;
+  font-weight: 600;
+}
+
+td {
+  padding: 6pt 10pt;
+  border: 1px solid #ddd;
+  vertical-align: top;
+}
+
+tr:nth-child(even) {
+  background-color: #f8f9fa;
+}
+
+.cover-page {
+  text-align: center;
+  padding-top: 120pt;
+}
+
+.cover-title {
+  font-size: 36pt;
+  color: #0f3460;
+  font-weight: 700;
+  letter-spacing: 2pt;
+  border: none;
+  page-break-before: avoid;
+}
+
+.cover-subtitle {
+  font-size: 16pt;
+  color: #555;
+  margin-top: 10pt;
+}
+
+.cover-meta {
+  font-size: 11pt;
+  color: #777;
+  margin-top: 60pt;
+  line-height: 2;
+}
+
+.info-box {
+  background-color: #e8f4fd;
+  border-left: 4px solid #2196F3;
+  padding: 10pt 14pt;
+  margin: 12pt 0;
+  font-size: 10pt;
+}
+
+.warning-box {
+  background-color: #fff3e0;
+  border-left: 4px solid #ff9800;
+  padding: 10pt 14pt;
+  margin: 12pt 0;
+  font-size: 10pt;
+}
+
+.success-box {
+  background-color: #e8f5e9;
+  border-left: 4px solid #4caf50;
+  padding: 10pt 14pt;
+  margin: 12pt 0;
+  font-size: 10pt;
+}
+
+.code-block {
+  background-color: #1e1e2e;
+  color: #cdd6f4;
+  padding: 10pt 14pt;
+  font-family: 'Consolas', 'Courier New', monospace;
+  font-size: 9pt;
+  border-radius: 4pt;
+  margin: 8pt 0 12pt 0;
+  white-space: pre-wrap;
+  line-height: 1.5;
+}
+
+.tag {
+  display: inline-block;
+  padding: 2pt 8pt;
+  border-radius: 3pt;
+  font-size: 8pt;
+  font-weight: 600;
+  color: white;
+  margin-right: 4pt;
+}
+
+.tag-done { background-color: #4caf50; }
+.tag-progress { background-color: #ff9800; }
+.tag-plan { background-color: #2196F3; }
+
+.toc-item {
+  margin: 6pt 0;
+  font-size: 11pt;
+}
+
+.toc-section {
+  font-weight: 700;
+  color: #0f3460;
+  margin-top: 12pt;
+}
+
+.timeline-date {
+  font-weight: 700;
+  color: #0f3460;
+}
+
+.screenshot-placeholder {
+  border: 2px dashed #ccc;
+  padding: 30pt;
+  text-align: center;
+  color: #999;
+  margin: 10pt 0;
+  font-style: italic;
+}
+
+ul {
+  margin: 6pt 0;
+  padding-left: 20pt;
+}
+
+li {
+  margin-bottom: 4pt;
+}
+
+.footer-note {
+  font-size: 8pt;
+  color: #999;
+  text-align: center;
+  margin-top: 40pt;
+  border-top: 1px solid #eee;
+  padding-top: 8pt;
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════ -->
+<!-- TRANG BÌA                                  -->
+<!-- ═══════════════════════════════════════════ -->
+<div class="cover-page">
+  <div style="font-size:60pt; margin-bottom:20pt;">🔐</div>
+  <div class="cover-title" style="border-bottom:none;">THE KINETIC VAULT</div>
+  <div class="cover-subtitle">Hệ Thống Quản Trị Tài Sản CNTT Doanh Nghiệp</div>
+  <div style="margin-top:30pt; font-size:12pt; color:#0f3460;">
+    Enterprise IT Asset Management System
+  </div>
+
+  <div class="cover-meta">
+    <strong>Tài liệu dự án:</strong> Nhật ký phát triển, Tình trạng hệ thống &amp; Hướng dẫn sử dụng<br/>
+    <strong>Phiên bản:</strong> 1.0.0<br/>
+    <strong>Ngày tạo:</strong> 22/04/2026<br/>
+    <strong>Tác giả:</strong> Antigravity AI Assistant<br/>
+    <strong>Dự án:</strong> System Inventory_HIEP
+  </div>
+
+  <div style="margin-top:80pt; font-size:9pt; color:#aaa;">
+    Tài liệu này được tạo tự động bởi hệ thống Antigravity AI.<br/>
+    Mọi thông tin kỹ thuật phản ánh chính xác trạng thái mã nguồn tại thời điểm xuất bản.
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════ -->
+<!-- MỤC LỤC                                    -->
+<!-- ═══════════════════════════════════════════ -->
+<h1>MỤC LỤC</h1>
+
+<div class="toc-section">PHẦN A — NHẬT KÝ PHÁT TRIỂN</div>
+<div class="toc-item">&nbsp;&nbsp;1. Tổng quan dự án</div>
+<div class="toc-item">&nbsp;&nbsp;2. Timeline phát triển</div>
+<div class="toc-item">&nbsp;&nbsp;3. Nhật ký chi tiết theo phiên làm việc</div>
+<div class="toc-item">&nbsp;&nbsp;4. Các thay đổi kiến trúc quan trọng</div>
+
+<div class="toc-section">PHẦN B — TÌNH TRẠNG HIỆN TẠI</div>
+<div class="toc-item">&nbsp;&nbsp;5. Kiến trúc hệ thống</div>
+<div class="toc-item">&nbsp;&nbsp;6. Cơ sở dữ liệu</div>
+<div class="toc-item">&nbsp;&nbsp;7. Phân quyền (RBAC)</div>
+<div class="toc-item">&nbsp;&nbsp;8. Danh sách module &amp; tính năng</div>
+<div class="toc-item">&nbsp;&nbsp;9. Cấu trúc thư mục dự án</div>
+
+<div class="toc-section">PHẦN C — HƯỚNG DẪN SỬ DỤNG</div>
+<div class="toc-item">&nbsp;&nbsp;10. Hướng dẫn cài đặt &amp; triển khai</div>
+<div class="toc-item">&nbsp;&nbsp;11. Hướng dẫn sử dụng cho người dùng cuối</div>
+<div class="toc-item">&nbsp;&nbsp;12. Quản trị hệ thống</div>
+<div class="toc-item">&nbsp;&nbsp;13. Xử lý sự cố thường gặp</div>
+
+<div class="toc-section">PHỤ LỤC</div>
+<div class="toc-item">&nbsp;&nbsp;A. Danh sách tài khoản Demo</div>
+<div class="toc-item">&nbsp;&nbsp;B. Danh sách API Endpoints</div>
+<div class="toc-item">&nbsp;&nbsp;C. Định hướng phát triển tương lai</div>
+
+<!-- ═══════════════════════════════════════════ -->
+<!-- PHẦN A — NHẬT KÝ PHÁT TRIỂN                -->
+<!-- ═══════════════════════════════════════════ -->
+<h1>PHẦN A — NHẬT KÝ PHÁT TRIỂN</h1>
+
+<h2>1. Tổng Quan Dự Án</h2>
+
+<h3>1.1 Mục tiêu</h3>
+<p>Xây dựng một hệ thống quản trị tài sản CNTT (IT Asset Management) toàn diện cho doanh nghiệp, cho phép:</p>
+<ul>
+  <li>Theo dõi toàn bộ vòng đời thiết bị IT từ khi mua đến khi thanh lý</li>
+  <li>Phân bổ tài sản theo phòng ban và nhân viên</li>
+  <li>Quản lý yêu cầu sửa chữa, mua mới, chuyển đổi thiết bị</li>
+  <li>Dashboard thống kê trực quan với biểu đồ phân tích</li>
+  <li>Phân quyền truy cập theo vai trò (RBAC) và phòng ban</li>
+  <li>Triển khai nội bộ trên server local — dữ liệu không ra khỏi công ty</li>
+</ul>
+
+<h3>1.2 Thông tin kỹ thuật tổng quát</h3>
+<table>
+  <tr><th>Thông số</th><th>Chi tiết</th></tr>
+  <tr><td>Tên dự án</td><td>The Kinetic Vault</td></tr>
+  <tr><td>Loại ứng dụng</td><td>Web Application (Single Page Application)</td></tr>
+  <tr><td>Backend</td><td>Node.js 20 + Express 4</td></tr>
+  <tr><td>Frontend</td><td>React 19 + Vite 8</td></tr>
+  <tr><td>Database</td><td>PostgreSQL 16</td></tr>
+  <tr><td>Authentication</td><td>JWT (JSON Web Token) + bcryptjs</td></tr>
+  <tr><td>Deployment</td><td>Docker Compose (hoặc cài thủ công)</td></tr>
+  <tr><td>Thư mục mã nguồn</td><td><code>c:\System Inventory_HIEP\</code></td></tr>
+</table>
+
+<h2>2. Timeline Phát Triển</h2>
+
+<table>
+  <tr><th>Giai đoạn</th><th>Thời gian</th><th>Nội dung</th><th>Trạng thái</th></tr>
+  <tr>
+    <td><strong>Sprint 1</strong></td>
+    <td>21/04/2026<br/>(Buổi sáng)</td>
+    <td>Xây dựng nền tảng: Backend API, Database Schema, Docker, Mock Data, Frontend Dashboard/Inventory/Requests/Import</td>
+    <td><span class="tag tag-done">HOÀN THÀNH</span></td>
+  </tr>
+  <tr>
+    <td><strong>Sprint 2</strong></td>
+    <td>21/04/2026<br/>(Buổi chiều)</td>
+    <td>Tích hợp RBAC &amp; Phân quyền theo 7 Phòng Ban (Production, Logistics, RMQC, Admin, Procurement, Finance, BOD)</td>
+    <td><span class="tag tag-done">HOÀN THÀNH</span></td>
+  </tr>
+  <tr>
+    <td><strong>Sprint 3</strong></td>
+    <td>21/04/2026<br/>(Buổi tối)</td>
+    <td>Thử nghiệm chuyển sang Firebase + Netlify (Cloud Hosting)</td>
+    <td><span class="tag tag-done">ĐÃ HOÀN TÁC</span></td>
+  </tr>
+  <tr>
+    <td><strong>Sprint 4</strong></td>
+    <td>22/04/2026<br/>(Buổi sáng)</td>
+    <td>Chuyển đổi về kiến trúc On-Premises (Server Local) — Hoàn thiện RBAC trên Live Routes + Seed Data SQL</td>
+    <td><span class="tag tag-done">HOÀN THÀNH</span></td>
+  </tr>
+</table>
+
+<h2>3. Nhật Ký Chi Tiết Theo Phiên Làm Việc</h2>
+
+<h3>3.1 Sprint 1 — Xây Dựng Nền Tảng (21/04/2026 sáng)</h3>
+
+<p><span class="timeline-date">🏗️ Kiến trúc Backend</span></p>
+<ul>
+  <li>Khởi tạo dự án Node.js với Express, cấu hình Helmet (bảo mật), CORS, Morgan (logging)</li>
+  <li>Thiết kế PostgreSQL Schema gồm 8 bảng chính: <code>departments</code>, <code>users</code>, <code>assets</code>, <code>asset_categories</code>, <code>locations</code>, <code>requests</code>, <code>audit_logs</code>, <code>import_sessions</code></li>
+  <li>Triển khai kiểu dữ liệu <strong>JSONB</strong> cho trường <code>details</code> trong bảng <code>assets</code> — cho phép lưu trữ thông số kỹ thuật linh hoạt theo từng loại thiết bị (Laptop có CPU/RAM, Switch có IP/Firmware...)</li>
+  <li>Tạo GIN Index trên JSONB để tối ưu tốc độ tìm kiếm</li>
+  <li>Cài đặt cơ chế <strong>Soft Delete</strong> (xóa mềm) toàn cục bằng trường <code>deleted_at</code></li>
+  <li>Viết <strong>11 file routes</strong> hoàn chỉnh cho API: auth, dashboard, assets, users, requests, import, ai, categories, departments, locations, mock</li>
+  <li>Thiết kế hệ thống Mock Data thông minh — tự động kích hoạt khi không có PostgreSQL</li>
+  <li>Tạo Dockerfile multi-stage và docker-compose.yml (API + PostgreSQL + pgAdmin)</li>
+</ul>
+
+<p><span class="timeline-date">🎨 Kiến trúc Frontend</span></p>
+<ul>
+  <li>Khởi tạo React 19 app với Vite 8, React Router v7</li>
+  <li>Thiết kế hệ thống Design System <strong>"The Kinetic Vault"</strong> theo phong cách Slate/Dark với neon accent</li>
+  <li>Xây dựng các trang: Dashboard, Inventory (list + detail + form), Requests (Kanban), Import Wizard (3 bước)</li>
+  <li>Tích hợp thư viện biểu đồ Recharts cho Dashboard Analytics</li>
+  <li>Sử dụng Lucide React cho hệ thống icon nhất quán</li>
+</ul>
+
+<h3>3.2 Sprint 2 — RBAC &amp; Phân Quyền (21/04/2026 chiều)</h3>
+
+<p><span class="timeline-date">🔒 Hệ thống phân quyền</span></p>
+<ul>
+  <li>Người dùng yêu cầu bổ sung tính năng phân quyền theo phòng ban với danh sách cụ thể: <strong>Production, Logistics, RMQC, Admin, Procurement, Finance, BOD</strong></li>
+  <li>Thiết kế 3 vai trò (Role): <strong>SuperAdmin</strong>, <strong>DeptManager</strong>, <strong>Employee</strong></li>
+  <li>Triển khai hàm <code>filterByRole()</code> trong Mock Routes — tự động lọc dữ liệu API theo vai trò và phòng ban của user</li>
+  <li>Tạo React <code>AuthContext</code> để quản lý phiên đăng nhập (token JWT, thông tin user)</li>
+  <li>Cài đặt <code>ProtectedRoute</code> wrapper bảo vệ tất cả đường dẫn nội bộ</li>
+  <li>Sidebar layout thay đổi động: ẩn tab "Migrations" cho role không phải SuperAdmin</li>
+  <li>Hiển thị thông tin user (tên, role, phòng ban) ở góc dưới bên trái sidebar</li>
+  <li>Tạo giao diện Login demo cho phép chuyển đổi nhanh giữa các role để test</li>
+</ul>
+
+<h3>3.3 Sprint 3 — Thử Nghiệm Firebase/Cloud (21/04/2026 tối)</h3>
+
+<div class="warning-box">
+  <strong>⚠️ Giai đoạn này đã được hoàn tác.</strong> Người dùng quyết định giữ hệ thống On-Premises thay vì đưa lên Cloud do đây là ứng dụng nội bộ công ty.
+</div>
+
+<ul>
+  <li>Cài đặt Firebase SDK vào frontend</li>
+  <li>Viết lại <code>api.js</code> sử dụng Firestore queries thay vì REST fetch</li>
+  <li>Viết lại <code>AuthContext</code> sử dụng Firebase Authentication</li>
+  <li>Tạo file <code>netlify.toml</code> và cấu hình build cho Netlify</li>
+  <li>Tải Java 21 portable để chạy Firebase Emulator Suite</li>
+  <li>Tạo script <code>seedFirestore.js</code> để bơm dữ liệu mẫu vào Firestore</li>
+  <li><strong>Kết quả:</strong> Hệ thống chạy được trên Firebase Emulator nhưng người dùng quyết định chuyển về On-Premises</li>
+</ul>
+
+<h3>3.4 Sprint 4 — Chuyển Về On-Premises (22/04/2026 sáng)</h3>
+
+<p><span class="timeline-date">🔄 Khôi phục kiến trúc gốc</span></p>
+<ul>
+  <li>Đảo ngược <code>api.js</code> từ Firestore queries → REST <code>fetch()</code> calls</li>
+  <li>Đảo ngược <code>AuthContext</code> từ Firebase Auth → JWT <code>localStorage</code></li>
+  <li>Khôi phục Vite proxy: <code>/api</code> → <code>http://localhost:3001</code></li>
+  <li>Thiết kế lại trang Login: form Email/Password + 4 nút Demo nhanh theo phòng ban</li>
+</ul>
+
+<p><span class="timeline-date">🗃️ Dữ liệu mẫu PostgreSQL</span></p>
+<ul>
+  <li>Tạo file <code>002_seed_data.sql</code> hoàn chỉnh gồm:
+    <ul>
+      <li>7 phòng ban</li>
+      <li>8 loại thiết bị (categories)</li>
+      <li>5 vị trí (locations)</li>
+      <li>10 tài khoản người dùng (trải đều 3 role)</li>
+      <li>15 tài sản mẫu (phân bổ cho cả 7 phòng ban)</li>
+      <li>3 yêu cầu (requests) ở 3 trạng thái khác nhau</li>
+    </ul>
+  </li>
+  <li>Generate bcrypt hash thật cho password <code>vault1234</code></li>
+</ul>
+
+<p><span class="timeline-date">🛡️ RBAC trên Live Database Routes</span></p>
+<ul>
+  <li>Thêm <code>authenticate</code> middleware vào <code>assets.routes.js</code>, <code>dashboard.routes.js</code>, <code>requests.routes.js</code></li>
+  <li>Tạo hàm <code>applyRbacFilter()</code> giúp tự động filter query theo phòng ban</li>
+  <li>Bổ sung <code>department_id</code> vào JWT payload và response <code>/api/auth/me</code></li>
+  <li><strong>Kết quả test:</strong> SuperAdmin thấy 6 assets ($38,048) vs DeptManager Production chỉ thấy 2 assets ($2,150) ✅</li>
+</ul>
+
+<h2>4. Các Thay Đổi Kiến Trúc Quan Trọng</h2>
+
+<table>
+  <tr><th>Quyết định</th><th>Lý do</th><th>Ảnh hưởng</th></tr>
+  <tr>
+    <td>Sử dụng JSONB thay vì EAV tables</td>
+    <td>Mỗi loại thiết bị có thông số kỹ thuật khác nhau — Laptop cần CPU/RAM, Switch cần IP/Ports</td>
+    <td>Linh hoạt, không cần ALTER TABLE khi thêm trường mới, có GIN index để tìm kiếm nhanh</td>
+  </tr>
+  <tr>
+    <td>Soft Delete thay vì Hard Delete</td>
+    <td>Bảo toàn lịch sử cho audit, tránh mất dữ liệu vĩnh viễn</td>
+    <td>Tất cả query phải thêm <code>whereNull('deleted_at')</code></td>
+  </tr>
+  <tr>
+    <td>Mock Data Fallback</td>
+    <td>Cho phép demo/test mà không cần PostgreSQL</td>
+    <td>Server tự nhận biết và chuyển sang Mock mode khi DB offline</td>
+  </tr>
+  <tr>
+    <td>Hủy Firebase, giữ On-Premises</td>
+    <td>Hệ thống quản trị nội bộ — dữ liệu nên lưu trên server công ty</td>
+    <td>Không phụ thuộc internet, không chi phí cloud, bảo mật cao hơn</td>
+  </tr>
+  <tr>
+    <td>RBAC filter ở Backend</td>
+    <td>Bảo mật triệt để — UI có thể bị bypass, backend thì không</td>
+    <td>Mỗi API endpoint tự động filter data theo JWT token</td>
+  </tr>
+</table>
+
+<!-- ═══════════════════════════════════════════ -->
+<!-- PHẦN B — TÌNH TRẠNG HIỆN TẠI               -->
+<!-- ═══════════════════════════════════════════ -->
+<h1>PHẦN B — TÌNH TRẠNG HIỆN TẠI</h1>
+
+<h2>5. Kiến Trúc Hệ Thống</h2>
+
+<h3>5.1 Sơ đồ tổng quan</h3>
+
+<table>
+  <tr>
+    <td style="text-align:center; background:#f0f8ff; padding:20pt;" colspan="3">
+      <strong style="font-size:14pt;">🌐 Mạng LAN Công Ty</strong><br/><br/>
+      👤 SuperAdmin &nbsp;&nbsp; 👤 DeptManager &nbsp;&nbsp; 👤 Employee<br/>
+      ↓ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ↓ &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; ↓<br/><br/>
+      <code>http://&lt;IP-SERVER&gt;:3001</code>
+    </td>
+  </tr>
+  <tr>
+    <td style="text-align:center; background:#e8f5e9; padding:15pt;">
+      <strong>🖥️ React SPA</strong><br/>
+      (Static files served by Express)<br/>
+      Vite Build → <code>../public</code>
+    </td>
+    <td style="text-align:center; background:#fff3e0; padding:15pt;">
+      <strong>⚡ Node.js API</strong><br/>
+      Express + JWT Auth<br/>
+      Port <code>3001</code>
+    </td>
+    <td style="text-align:center; background:#fce4ec; padding:15pt;">
+      <strong>🗄️ PostgreSQL 16</strong><br/>
+      8 Tables + JSONB<br/>
+      Port <code>5432</code>
+    </td>
+  </tr>
+</table>
+
+<h3>5.2 Luồng xử lý Request</h3>
+<ol>
+  <li>User mở trình duyệt → truy cập <code>http://server:3001</code></li>
+  <li>Express phục vụ file React SPA từ thư mục <code>/public</code></li>
+  <li>React gọi API tới <code>/api/*</code> với JWT token trong header</li>
+  <li>Express middleware <code>authenticate</code> xác thực token</li>
+  <li>Route handler truy vấn PostgreSQL với RBAC filter theo <code>req.user.role</code> và <code>req.user.department_id</code></li>
+  <li>Kết quả trả về JSON → React render giao diện</li>
+</ol>
+
+<h2>6. Cơ Sở Dữ Liệu</h2>
+
+<h3>6.1 Sơ đồ các bảng (ERD)</h3>
+
+<table>
+  <tr><th>Bảng</th><th>Mục đích</th><th>Số cột</th><th>Tính năng đặc biệt</th></tr>
+  <tr><td><code>departments</code></td><td>Phòng ban công ty</td><td>5</td><td>Liên kết manager_id → users</td></tr>
+  <tr><td><code>users</code></td><td>Người dùng / nhân viên</td><td>10</td><td>Soft delete, role CHECK constraint</td></tr>
+  <tr><td><code>asset_categories</code></td><td>Loại thiết bị</td><td>5</td><td>schema_template (JSONB) cho form động</td></tr>
+  <tr><td><code>assets</code></td><td>Tài sản IT (bảng lõi)</td><td>14</td><td>details (JSONB) + GIN index, Soft delete</td></tr>
+  <tr><td><code>locations</code></td><td>Vị trí đặt thiết bị</td><td>4</td><td>building + floor</td></tr>
+  <tr><td><code>requests</code></td><td>Yêu cầu IT (ticket)</td><td>11</td><td>5 loại type, 5 trạng thái status</td></tr>
+  <tr><td><code>audit_logs</code></td><td>Nhật ký thao tác</td><td>8</td><td>old_values/new_values (JSONB)</td></tr>
+  <tr><td><code>import_sessions</code></td><td>Phiên nhập dữ liệu</td><td>9</td><td>column_mapping (JSONB)</td></tr>
+</table>
+
+<h3>6.2 Dữ liệu mẫu hiện có</h3>
+<table>
+  <tr><th>Loại dữ liệu</th><th>Số lượng</th><th>Chi tiết</th></tr>
+  <tr><td>Phòng ban</td><td>7</td><td>Production, Logistics, RMQC, Admin, Procurement, Finance, BOD</td></tr>
+  <tr><td>Loại thiết bị</td><td>8</td><td>Laptop, Desktop PC, Server, Network Switch, Access Point, Mobile Phone, CCTV Camera, Software License</td></tr>
+  <tr><td>Vị trí</td><td>5</td><td>Văn phòng tầng 1-2, Nhà xưởng, Kho hàng, Phòng server</td></tr>
+  <tr><td>Người dùng</td><td>10</td><td>1 SuperAdmin + 6 DeptManager + 3 Employee</td></tr>
+  <tr><td>Tài sản</td><td>15</td><td>Phân bổ đều cho 7 phòng ban, đa dạng loại thiết bị</td></tr>
+  <tr><td>Yêu cầu</td><td>3</td><td>New (Repair), In Progress (New Equipment), Resolved (Replace)</td></tr>
+</table>
+
+<h2>7. Phân Quyền (RBAC)</h2>
+
+<h3>7.1 Ma trận phân quyền</h3>
+
+<table>
+  <tr><th>Chức năng</th><th>SuperAdmin</th><th>DeptManager</th><th>Employee</th></tr>
+  <tr><td>Xem Dashboard</td><td>✅ Toàn công ty</td><td>✅ Chỉ phòng mình</td><td>✅ Chỉ tài sản được gán</td></tr>
+  <tr><td>Xem danh sách tài sản</td><td>✅ Tất cả</td><td>✅ Phòng mình</td><td>✅ Tài sản của mình</td></tr>
+  <tr><td>Thêm/Sửa/Xóa tài sản</td><td>✅</td><td>✅ Phòng mình</td><td>❌</td></tr>
+  <tr><td>Xem yêu cầu (Requests)</td><td>✅ Tất cả</td><td>✅ Phòng mình</td><td>✅ Của mình</td></tr>
+  <tr><td>Tạo yêu cầu mới</td><td>✅</td><td>✅</td><td>✅</td></tr>
+  <tr><td>Phê duyệt yêu cầu</td><td>✅</td><td>✅ Phòng mình</td><td>❌</td></tr>
+  <tr><td>Import dữ liệu (Migrations)</td><td>✅</td><td>❌ (Ẩn tab)</td><td>❌ (Ẩn tab)</td></tr>
+  <tr><td>Quản lý người dùng</td><td>✅</td><td>❌</td><td>❌</td></tr>
+</table>
+
+<h3>7.2 Cách thức hoạt động</h3>
+<div class="info-box">
+  <strong>Backend (Server-side):</strong> Middleware <code>authenticate</code> kiểm tra JWT token ở mỗi request. Hàm <code>applyRbacFilter()</code> tự động thêm điều kiện WHERE vào truy vấn SQL dựa trên <code>user.role</code> và <code>user.department_id</code> đọc từ token.
+</div>
+<div class="info-box">
+  <strong>Frontend (Client-side):</strong> AuthContext lưu thông tin user sau login. Sidebar Layout ẩn/hiện các menu tùy role. Các component tự truyền token qua header <code>Authorization: Bearer &lt;token&gt;</code>.
+</div>
+
+<h2>8. Danh Sách Module &amp; Tính Năng</h2>
+
+<table>
+  <tr><th>Module</th><th>Mô tả</th><th>Trạng thái</th></tr>
+  <tr><td>🔐 Authentication</td><td>Login bằng email/password, JWT token 7 ngày, session restore khi reload</td><td><span class="tag tag-done">Hoàn thành</span></td></tr>
+  <tr><td>📊 Dashboard</td><td>4 thẻ thống kê, biểu đồ Pie (phân bổ theo phòng ban), biểu đồ Bar (theo loại thiết bị), AI Alerts (cảnh báo EOL)</td><td><span class="tag tag-done">Hoàn thành</span></td></tr>
+  <tr><td>📦 Inventory</td><td>Danh sách tài sản với filter/search/pagination, chi tiết tài sản, thêm/sửa/xóa mềm, upload ảnh</td><td><span class="tag tag-done">Hoàn thành</span></td></tr>
+  <tr><td>🔧 Requests</td><td>Kanban board (New → In Progress → Resolved), tạo ticket, gán xử lý</td><td><span class="tag tag-done">Hoàn thành</span></td></tr>
+  <tr><td>📥 Import Wizard</td><td>Upload Excel/CSV → Mapping cột → Preview → Commit vào database</td><td><span class="tag tag-done">Hoàn thành</span></td></tr>
+  <tr><td>🛡️ RBAC</td><td>3 role, 7 phòng ban, filter ở cả Backend và Frontend</td><td><span class="tag tag-done">Hoàn thành</span></td></tr>
+  <tr><td>📝 Audit Logs</td><td>Ghi nhận CREATE/UPDATE/DELETE với old/new values</td><td><span class="tag tag-done">Schema sẵn sàng</span></td></tr>
+  <tr><td>🐳 Docker Deployment</td><td>Multi-stage Dockerfile, docker-compose với PostgreSQL + pgAdmin</td><td><span class="tag tag-done">Hoàn thành</span></td></tr>
+</table>
+
+<h2>9. Cấu Trúc Thư Mục Dự Án</h2>
+
+<div class="code-block">System Inventory_HIEP/
+├── .env                          # Biến môi trường
+├── Dockerfile                    # Multi-stage build
+├── docker-compose.yml            # API + PostgreSQL + pgAdmin
+├── package.json                  # Backend dependencies
+│
+├── migrations/
+│   ├── 001_initial_schema.sql    # Schema database (8 bảng)
+│   └── 002_seed_data.sql         # Dữ liệu mẫu (7 PB, 15 tài sản)
+│
+├── src/
+│   ├── app.js                    # Entry point Express server
+│   ├── config/
+│   │   ├── database.js           # Kết nối PostgreSQL (Knex)
+│   │   ├── migrate.js            # Chạy migration
+│   │   └── seed.js               # Chạy seed data
+│   ├── middleware/
+│   │   ├── auth.js               # JWT authenticate + authorize + RBAC
+│   │   ├── errorHandler.js       # Global error handler
+│   │   └── upload.js             # Multer file upload
+│   ├── routes/
+│   │   ├── auth.routes.js        # Login / Register / Me
+│   │   ├── dashboard.routes.js   # Stats / Distribution / Alerts
+│   │   ├── assets.routes.js      # CRUD tài sản
+│   │   ├── requests.routes.js    # CRUD yêu cầu
+│   │   ├── users.routes.js       # Quản lý user
+│   │   ├── import.routes.js      # Import Excel/CSV
+│   │   ├── categories.routes.js  # Loại thiết bị
+│   │   ├── departments.routes.js # Phòng ban
+│   │   ├── locations.routes.js   # Vị trí
+│   │   ├── ai.routes.js          # AI predictions
+│   │   └── mock.routes.js        # Mock data (fallback)
+│   └── utils/
+│       └── helpers.js            # logAudit, parsePagination, etc.
+│
+└── client/                       # Frontend React
+    ├── vite.config.js            # Proxy + build config
+    ├── index.html
+    ├── netlify.toml              # (Dự phòng nếu cần hosting)
+    └── src/
+        ├── api.js                # REST API fetch layer
+        ├── App.jsx               # Routes + ProtectedRoute
+        ├── main.jsx              # Entry point
+        ├── index.css             # Design System (Kinetic Vault)
+        ├── context/
+        │   └── AuthContext.jsx   # JWT session management
+        ├── components/
+        │   └── Layout.jsx        # Sidebar + Header + RBAC UI
+        └── pages/
+            ├── Login.jsx
+            ├── Dashboard.jsx
+            ├── Inventory.jsx
+            ├── AssetDetail.jsx
+            ├── AddAsset.jsx
+            ├── Requests.jsx
+            └── Import.jsx</div>
+
+<!-- ═══════════════════════════════════════════ -->
+<!-- PHẦN C — HƯỚNG DẪN SỬ DỤNG                -->
+<!-- ═══════════════════════════════════════════ -->
+<h1>PHẦN C — HƯỚNG DẪN SỬ DỤNG</h1>
+
+<h2>10. Hướng Dẫn Cài Đặt &amp; Triển Khai</h2>
+
+<h3>10.1 Yêu cầu hệ thống</h3>
+<table>
+  <tr><th>Thành phần</th><th>Yêu cầu tối thiểu</th><th>Khuyến nghị</th></tr>
+  <tr><td>Hệ điều hành</td><td>Windows 10 / Ubuntu 20.04</td><td>Windows Server 2022 / Ubuntu 22.04</td></tr>
+  <tr><td>RAM</td><td>4 GB</td><td>8 GB</td></tr>
+  <tr><td>Ổ cứng</td><td>10 GB trống</td><td>50 GB SSD</td></tr>
+  <tr><td>Node.js</td><td>v18+</td><td>v20 LTS</td></tr>
+  <tr><td>PostgreSQL</td><td>v14+</td><td>v16</td></tr>
+  <tr><td>Docker (nếu dùng)</td><td>Docker Desktop 4.x</td><td>Docker Engine 24+</td></tr>
+</table>
+
+<h3>10.2 Cách 1: Triển khai bằng Docker (Khuyến nghị)</h3>
+
+<div class="success-box">
+  <strong>✅ Đây là cách đơn giản nhất.</strong> Chỉ cần 1 lệnh duy nhất, Docker sẽ tự động: build frontend, khởi động PostgreSQL, chạy migration, và khởi động API server.
+</div>
+
+<p><strong>Bước 1:</strong> Cài đặt Docker Desktop trên server</p>
+<ul>
+  <li>Windows: Tải từ <code>https://www.docker.com/products/docker-desktop</code></li>
+  <li>Linux: <code>curl -fsSL https://get.docker.com | sh</code></li>
+</ul>
+
+<p><strong>Bước 2:</strong> Copy thư mục dự án lên server</p>
+<div class="code-block">xcopy "c:\System Inventory_HIEP" "D:\Apps\KineticVault\" /E /I</div>
+
+<p><strong>Bước 3:</strong> Chỉnh sửa file <code>.env</code> (tùy chọn)</p>
+<div class="code-block">NODE_ENV=production
+API_PORT=3001
+DB_USER=vault_admin
+DB_PASSWORD=YOUR_STRONG_PASSWORD_HERE
+DB_NAME=vault_inventory
+JWT_SECRET=YOUR_RANDOM_SECRET_KEY_HERE
+JWT_EXPIRES_IN=7d</div>
+
+<p><strong>Bước 4:</strong> Khởi động toàn bộ hệ thống</p>
+<div class="code-block">cd "D:\Apps\KineticVault"
+docker compose up -d --build</div>
+
+<p><strong>Bước 5:</strong> Chạy seed data (lần đầu)</p>
+<div class="code-block">docker exec vault-db psql -U vault_admin -d vault_inventory -f /docker-entrypoint-initdb.d/002_seed_data.sql</div>
+
+<p><strong>Bước 6:</strong> Truy cập hệ thống</p>
+<table>
+  <tr><th>Dịch vụ</th><th>URL</th></tr>
+  <tr><td>Dashboard (Web App)</td><td><code>http://&lt;IP-SERVER&gt;:3001</code></td></tr>
+  <tr><td>pgAdmin (Quản trị DB)</td><td><code>http://&lt;IP-SERVER&gt;:5050</code></td></tr>
+</table>
+
+<h3>10.3 Cách 2: Cài đặt thủ công (Không Docker)</h3>
+
+<p><strong>Bước 1:</strong> Cài đặt PostgreSQL 16</p>
+<div class="code-block"># Windows: Tải installer từ https://www.postgresql.org/download/windows/
+# Sau khi cài xong, tạo database:
+createdb -U postgres vault_inventory</div>
+
+<p><strong>Bước 2:</strong> Chạy migration và seed</p>
+<div class="code-block">psql -U postgres -d vault_inventory -f migrations/001_initial_schema.sql
+psql -U postgres -d vault_inventory -f migrations/002_seed_data.sql</div>
+
+<p><strong>Bước 3:</strong> Build frontend</p>
+<div class="code-block">cd client
+npm install
+npm run build
+cd ..</div>
+
+<p><strong>Bước 4:</strong> Cài dependencies backend và khởi động</p>
+<div class="code-block">npm install
+# Chỉnh lại .env với thông tin DB thực
+npm start</div>
+
+<h3>10.4 Cho phép truy cập từ các máy trong LAN</h3>
+
+<div class="info-box">
+  Mọi máy tính trong cùng mạng LAN công ty có thể truy cập Web App bằng cách mở trình duyệt và nhập địa chỉ: <code>http://&lt;IP-SERVER&gt;:3001</code><br/><br/>
+  <strong>Ví dụ:</strong> Nếu server có IP <code>192.168.1.100</code>, thì truy cập <code>http://192.168.1.100:3001</code>
+</div>
+
+<p>Nếu gặp lỗi truy cập, kiểm tra:</p>
+<ul>
+  <li>Firewall Windows: Mở port 3001 (Inbound Rule)</li>
+  <li>Antivirus: Cho phép Node.js lắng nghe kết nối mạng</li>
+</ul>
+
+<h2>11. Hướng Dẫn Sử Dụng Cho Người Dùng Cuối</h2>
+
+<h3>11.1 Đăng nhập</h3>
+<ol>
+  <li>Mở trình duyệt (Chrome, Edge, Firefox đều được)</li>
+  <li>Truy cập địa chỉ hệ thống (do IT Admin cung cấp)</li>
+  <li>Nhập <strong>Email</strong> và <strong>Mật khẩu</strong> được cấp</li>
+  <li>Nhấn nút <strong>🚀 Đăng nhập</strong></li>
+  <li>Nếu đăng nhập thành công, hệ thống sẽ tự động chuyển đến Dashboard</li>
+</ol>
+
+<div class="info-box">
+  💡 <strong>Mẹo:</strong> Trong chế độ Demo, bạn có thể click vào các nút phòng ban bên dưới form đăng nhập để tự động điền thông tin tài khoản test.
+</div>
+
+<h3>11.2 Dashboard — Bảng điều khiển</h3>
+<p>Dashboard hiển thị tổng quan về tình hình tài sản IT:</p>
+<ul>
+  <li><strong>Thẻ thống kê:</strong> Tổng số tài sản, Tổng giá trị, Tỷ lệ thiết bị đang hoạt động, Số thiết bị cần thay thế</li>
+  <li><strong>Biểu đồ tròn:</strong> Phân bổ tài sản theo phòng ban</li>
+  <li><strong>Biểu đồ cột:</strong> Số lượng tài sản theo loại thiết bị</li>
+  <li><strong>Cảnh báo AI:</strong> Thông báo thiết bị sắp hết vòng đời (End-of-Life)</li>
+</ul>
+
+<div class="warning-box">
+  ⚠️ <strong>Lưu ý về RBAC:</strong> Nếu bạn đăng nhập với vai trò DeptManager hoặc Employee, Dashboard chỉ hiển thị dữ liệu liên quan đến phòng ban/tài sản của bạn. Đây là thiết kế có chủ đích để bảo mật thông tin.
+</div>
+
+<h3>11.3 Inventory — Quản lý tài sản</h3>
+
+<h4>Xem danh sách tài sản</h4>
+<ul>
+  <li>Click vào mục <strong>"Assets"</strong> trên sidebar bên trái</li>
+  <li>Sử dụng thanh tìm kiếm để tìm theo tên hoặc mã tài sản (Asset Tag)</li>
+  <li>Dùng bộ lọc: theo Loại thiết bị, Trạng thái, Phòng ban</li>
+</ul>
+
+<h4>Thêm tài sản mới</h4>
+<ol>
+  <li>Click nút <strong>"+ Add Asset"</strong> ở góc trên bên phải</li>
+  <li>Điền các thông tin bắt buộc: Tên, Loại thiết bị, Phòng ban</li>
+  <li>Điền thông tin tùy chọn: Giá mua, Ngày bắt đầu sử dụng, Bảo hành, v.v.</li>
+  <li>Phần <strong>"Technical Specifications"</strong> sẽ tự động hiện các trường phù hợp với loại thiết bị đã chọn (VD: chọn Laptop → hiện trường CPU, RAM, Storage)</li>
+  <li>Nhấn <strong>"Save"</strong> để lưu</li>
+</ol>
+
+<h4>Trạng thái tài sản</h4>
+<table>
+  <tr><th>Trạng thái</th><th>Ý nghĩa</th><th>Màu hiển thị</th></tr>
+  <tr><td>Active</td><td>Đang sử dụng bình thường</td><td>🟢 Xanh lá</td></tr>
+  <tr><td>In Storage</td><td>Đang lưu kho, chưa gán cho ai</td><td>🔵 Xanh dương</td></tr>
+  <tr><td>Maintenance</td><td>Đang sửa chữa / bảo trì</td><td>🟡 Vàng</td></tr>
+  <tr><td>Wait Scrap</td><td>Chờ thanh lý</td><td>🟠 Cam</td></tr>
+  <tr><td>Decommissioned</td><td>Đã ngưng sử dụng (xóa mềm)</td><td>🔴 Đỏ</td></tr>
+  <tr><td>Lost</td><td>Bị mất</td><td>⚫ Xám</td></tr>
+</table>
+
+<h3>11.4 Requests — Quản lý yêu cầu IT</h3>
+
+<h4>Tạo yêu cầu mới</h4>
+<ol>
+  <li>Vào mục <strong>"Requests"</strong> trên sidebar</li>
+  <li>Click <strong>"+ New Request"</strong></li>
+  <li>Chọn loại yêu cầu:
+    <ul>
+      <li><strong>New Equipment</strong> — Xin cấp thiết bị mới</li>
+      <li><strong>Repair</strong> — Sửa chữa thiết bị hỏng</li>
+      <li><strong>Replace</strong> — Thay thế thiết bị cũ</li>
+      <li><strong>Return</strong> — Trả lại thiết bị</li>
+      <li><strong>Transfer</strong> — Chuyển thiết bị giữa các phòng ban</li>
+    </ul>
+  </li>
+  <li>Chọn mức độ ưu tiên: Low / Medium / High / Critical</li>
+  <li>Mô tả chi tiết vấn đề và nhấn Submit</li>
+</ol>
+
+<h4>Quy trình xử lý (Kanban Board)</h4>
+<table>
+  <tr><th>Cột</th><th>Ý nghĩa</th></tr>
+  <tr><td><strong>New</strong></td><td>Yêu cầu vừa được tạo, chưa có ai nhận xử lý</td></tr>
+  <tr><td><strong>In Progress</strong></td><td>IT Admin hoặc Trưởng phòng đã nhận và đang xử lý</td></tr>
+  <tr><td><strong>Resolved</strong></td><td>Yêu cầu đã hoàn tất</td></tr>
+</table>
+
+<h3>11.5 Import Wizard — Nhập dữ liệu hàng loạt</h3>
+<div class="warning-box">
+  ⚠️ Chức năng này chỉ dành cho <strong>SuperAdmin</strong>. Các role khác sẽ không thấy tab "Migrations" trên sidebar.
+</div>
+<ol>
+  <li>Vào tab <strong>"Migrations"</strong> trên sidebar</li>
+  <li><strong>Bước 1 — Upload:</strong> Kéo thả file Excel (.xlsx) hoặc CSV vào vùng upload</li>
+  <li><strong>Bước 2 — Mapping:</strong> Ghép nối các cột trong file với các trường dữ liệu hệ thống (Tên tài sản, Mã tài sản, Phòng ban, v.v.)</li>
+  <li><strong>Bước 3 — Preview &amp; Commit:</strong> Xem trước dữ liệu sẽ được nhập, kiểm tra lỗi, và xác nhận nhập</li>
+</ol>
+
+<h3>11.6 Đăng xuất</h3>
+<ul>
+  <li>Click nút <strong>Logout</strong> ở góc dưới bên trái sidebar</li>
+  <li>Hệ thống sẽ xóa token và chuyển về trang đăng nhập</li>
+</ul>
+
+<h2>12. Quản Trị Hệ Thống</h2>
+
+<h3>12.1 Thêm người dùng mới</h3>
+<p>Hiện tại, thêm user mới bằng cách insert trực tiếp vào database:</p>
+<div class="code-block"># Tạo password hash trước
+node -e "const b=require('bcryptjs');b.hash('matkhau123',10).then(h=>console.log(h))"
+
+# Insert vào PostgreSQL
+INSERT INTO users (name, email, password_hash, role, department_id) VALUES
+  ('Tên Nhân Viên', 'email@vault.local', '$hash_vừa_tạo', 'Employee', 
+   (SELECT id FROM departments WHERE name='Production'));</div>
+
+<h3>12.2 Thêm phòng ban mới</h3>
+<div class="code-block">INSERT INTO departments (name) VALUES ('Tên Phòng Ban Mới');</div>
+
+<h3>12.3 Backup database</h3>
+<div class="code-block"># Backup toàn bộ database
+pg_dump -U vault_admin vault_inventory > backup_$(date +%Y%m%d).sql
+
+# Nếu dùng Docker:
+docker exec vault-db pg_dump -U vault_admin vault_inventory > backup.sql</div>
+
+<h3>12.4 Khởi động lại dịch vụ</h3>
+<div class="code-block"># Docker:
+docker compose restart
+
+# Không Docker:
+# Dừng server (Ctrl+C) rồi chạy lại:
+npm start</div>
+
+<h2>13. Xử Lý Sự Cố Thường Gặp</h2>
+
+<table>
+  <tr><th>Vấn đề</th><th>Nguyên nhân</th><th>Giải pháp</th></tr>
+  <tr>
+    <td>Không truy cập được từ máy khác trong LAN</td>
+    <td>Firewall chặn port 3001</td>
+    <td>Mở Firewall > Inbound Rules > New Rule > Port 3001 > Allow</td>
+  </tr>
+  <tr>
+    <td>Login báo "Invalid credentials"</td>
+    <td>Sai email hoặc mật khẩu</td>
+    <td>Kiểm tra lại tài khoản trong bảng <code>users</code>. Password mặc định seed là <code>vault1234</code></td>
+  </tr>
+  <tr>
+    <td>Dashboard trống (không có dữ liệu)</td>
+    <td>Chưa chạy seed data</td>
+    <td>Chạy: <code>npm run seed</code> hoặc import file <code>002_seed_data.sql</code></td>
+  </tr>
+  <tr>
+    <td>Server báo "PostgreSQL not available"</td>
+    <td>DB chưa chạy hoặc cấu hình sai</td>
+    <td>Kiểm tra PostgreSQL đang chạy, kiểm tra thông tin kết nối trong <code>.env</code></td>
+  </tr>
+  <tr>
+    <td>Server chạy ở chế độ MOCK DATA</td>
+    <td><code>MOCK_MODE=true</code> trong .env hoặc DB offline</td>
+    <td>Đổi <code>MOCK_MODE=false</code> và đảm bảo PostgreSQL khởi động trước Node.js</td>
+  </tr>
+  <tr>
+    <td>Trưởng phòng không thấy tab Migrations</td>
+    <td>Thiết kế RBAC — chỉ SuperAdmin mới có quyền</td>
+    <td>Đây là hành vi đúng. Đăng nhập bằng tài khoản SuperAdmin nếu cần import</td>
+  </tr>
+</table>
+
+<!-- ═══════════════════════════════════════════ -->
+<!-- PHỤ LỤC                                    -->
+<!-- ═══════════════════════════════════════════ -->
+<h1>PHỤ LỤC</h1>
+
+<h2>A. Danh Sách Tài Khoản Demo</h2>
+
+<div class="info-box">
+  Tất cả tài khoản demo đều sử dụng mật khẩu: <strong>vault1234</strong>
+</div>
+
+<table>
+  <tr><th>Email</th><th>Tên</th><th>Vai trò</th><th>Phòng ban</th></tr>
+  <tr><td>admin@vault.local</td><td>System Admin</td><td>SuperAdmin</td><td>Admin</td></tr>
+  <tr><td>tran.a@vault.local</td><td>Trần Ngọc Anh</td><td>DeptManager</td><td>Production</td></tr>
+  <tr><td>nguyen.d@vault.local</td><td>Nguyễn Thị Dung</td><td>DeptManager</td><td>Logistics</td></tr>
+  <tr><td>pham.c@vault.local</td><td>Phạm Văn Cường</td><td>DeptManager</td><td>RMQC</td></tr>
+  <tr><td>vo.e@vault.local</td><td>Võ Văn Ân</td><td>DeptManager</td><td>Finance</td></tr>
+  <tr><td>le.t@vault.local</td><td>Lê Minh Tuấn</td><td>DeptManager</td><td>Procurement</td></tr>
+  <tr><td>hoang.b@vault.local</td><td>Hoàng Quốc Bảo</td><td>DeptManager</td><td>BOD</td></tr>
+  <tr><td>bui.h@vault.local</td><td>Bùi Thanh Hằng</td><td>Employee</td><td>Production</td></tr>
+  <tr><td>do.h@vault.local</td><td>Đỗ Quang Huy</td><td>Employee</td><td>Logistics</td></tr>
+  <tr><td>mai.p@vault.local</td><td>Mai Lan Phương</td><td>Employee</td><td>Finance</td></tr>
+</table>
+
+<h2>B. Danh Sách API Endpoints</h2>
+
+<h3>B.1 Authentication</h3>
+<table>
+  <tr><th>Method</th><th>Endpoint</th><th>Mô tả</th><th>Auth?</th></tr>
+  <tr><td>POST</td><td>/api/auth/login</td><td>Đăng nhập, nhận JWT token</td><td>❌</td></tr>
+  <tr><td>POST</td><td>/api/auth/register</td><td>Đăng ký user mới</td><td>❌</td></tr>
+  <tr><td>GET</td><td>/api/auth/me</td><td>Lấy thông tin user từ token</td><td>✅</td></tr>
+</table>
+
+<h3>B.2 Dashboard</h3>
+<table>
+  <tr><th>Method</th><th>Endpoint</th><th>Mô tả</th><th>RBAC Filter?</th></tr>
+  <tr><td>GET</td><td>/api/dashboard/stats</td><td>Thống kê tổng quan</td><td>✅</td></tr>
+  <tr><td>GET</td><td>/api/dashboard/distribution</td><td>Phân bổ theo phòng ban</td><td>✅</td></tr>
+  <tr><td>GET</td><td>/api/dashboard/alerts</td><td>Cảnh báo EOL</td><td>✅</td></tr>
+  <tr><td>GET</td><td>/api/dashboard/categories</td><td>Thống kê theo loại TB</td><td>✅</td></tr>
+</table>
+
+<h3>B.3 Assets</h3>
+<table>
+  <tr><th>Method</th><th>Endpoint</th><th>Mô tả</th><th>RBAC Filter?</th></tr>
+  <tr><td>GET</td><td>/api/assets</td><td>Danh sách tài sản (filter, search, pagination)</td><td>✅</td></tr>
+  <tr><td>GET</td><td>/api/assets/:id</td><td>Chi tiết 1 tài sản</td><td>✅</td></tr>
+  <tr><td>POST</td><td>/api/assets</td><td>Tạo tài sản mới</td><td>✅</td></tr>
+  <tr><td>PUT</td><td>/api/assets/:id</td><td>Cập nhật tài sản</td><td>✅</td></tr>
+  <tr><td>DELETE</td><td>/api/assets/:id</td><td>Xóa mềm tài sản</td><td>✅</td></tr>
+  <tr><td>POST</td><td>/api/assets/:id/image</td><td>Upload ảnh tài sản</td><td>✅</td></tr>
+</table>
+
+<h3>B.4 Requests</h3>
+<table>
+  <tr><th>Method</th><th>Endpoint</th><th>Mô tả</th><th>RBAC Filter?</th></tr>
+  <tr><td>GET</td><td>/api/requests</td><td>Danh sách yêu cầu (grouped by status)</td><td>✅</td></tr>
+  <tr><td>POST</td><td>/api/requests</td><td>Tạo yêu cầu mới</td><td>✅</td></tr>
+  <tr><td>PUT</td><td>/api/requests/:id</td><td>Cập nhật trạng thái yêu cầu</td><td>✅</td></tr>
+</table>
+
+<h3>B.5 Reference Data</h3>
+<table>
+  <tr><th>Method</th><th>Endpoint</th><th>Mô tả</th></tr>
+  <tr><td>GET</td><td>/api/categories</td><td>Danh sách loại thiết bị</td></tr>
+  <tr><td>GET</td><td>/api/departments</td><td>Danh sách phòng ban</td></tr>
+  <tr><td>GET</td><td>/api/locations</td><td>Danh sách vị trí</td></tr>
+  <tr><td>GET</td><td>/api/users</td><td>Danh sách người dùng</td></tr>
+</table>
+
+<h3>B.6 Import</h3>
+<table>
+  <tr><th>Method</th><th>Endpoint</th><th>Mô tả</th></tr>
+  <tr><td>POST</td><td>/api/import/upload</td><td>Upload file Excel/CSV</td></tr>
+  <tr><td>POST</td><td>/api/import/:sessionId/commit</td><td>Xác nhận nhập dữ liệu</td></tr>
+</table>
+
+<h2>C. Định Hướng Phát Triển Tương Lai</h2>
+
+<table>
+  <tr><th>#</th><th>Tính năng</th><th>Mức độ ưu tiên</th><th>Mô tả</th></tr>
+  <tr><td>1</td><td>Trang quản lý Users trong UI</td><td><span class="tag tag-progress">Cao</span></td><td>SuperAdmin có thể thêm/sửa/vô hiệu hóa tài khoản trực tiếp trên giao diện web, không cần chạy SQL</td></tr>
+  <tr><td>2</td><td>Audit Log Viewer</td><td><span class="tag tag-progress">Cao</span></td><td>Trang xem nhật ký thao tác: ai đã sửa gì, lúc nào, giá trị cũ/mới</td></tr>
+  <tr><td>3</td><td>Báo cáo xuất Excel</td><td><span class="tag tag-progress">Cao</span></td><td>Xuất danh sách tài sản, thống kê theo phòng ban ra file Excel</td></tr>
+  <tr><td>4</td><td>Thông báo Email</td><td><span class="tag tag-plan">Trung bình</span></td><td>Gửi email khi có yêu cầu mới, khi tài sản sắp hết warranty/EOL</td></tr>
+  <tr><td>5</td><td>QR Code / Barcode</td><td><span class="tag tag-plan">Trung bình</span></td><td>In nhãn QR cho mỗi tài sản, quét bằng điện thoại để tra cứu nhanh</td></tr>
+  <tr><td>6</td><td>Dashboard nâng cao</td><td><span class="tag tag-plan">Trung bình</span></td><td>Biểu đồ xu hướng theo thời gian, chi phí bảo trì cummulative</td></tr>
+  <tr><td>7</td><td>Mobile responsive</td><td><span class="tag tag-plan">Trung bình</span></td><td>Tối ưu giao diện cho tablet/điện thoại</td></tr>
+  <tr><td>8</td><td>Multi-language</td><td><span class="tag tag-plan">Thấp</span></td><td>Hỗ trợ giao diện tiếng Việt / tiếng Anh</td></tr>
+</table>
+
+<br/><br/>
+
+<div class="footer-note">
+  <strong>The Kinetic Vault</strong> — Enterprise IT Asset Management System<br/>
+  Tài liệu được tạo tự động ngày 22/04/2026 bởi Antigravity AI Assistant<br/>
+  Phiên bản tài liệu: 1.0.0 | Phiên bản ứng dụng: 1.0.0
+</div>
+
+</body>
+</html>

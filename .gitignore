@@ -1,0 +1,29 @@
+node_modules/
+.env
+.env.local
+uploads/*
+!uploads/.gitkeep
+dist/
+public/
+*.log
+.DS_Store
+
+# Client build artifacts
+client/node_modules/
+client/dist/
+
+# Firebase (removed — project uses PostgreSQL + JWT)
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+client/firebase-debug.log
+client/firestore-debug.log
+client/.env.local
+
+# JDK bundles (not needed)
+client/jdk-*/
+*.zip
+*.jar
+
+# Word temp files
+~$*

@@ -1,0 +1,23 @@
+{
+  "name": "md-to-docx-converter",
+  "version": "2.0.0",
+  "description": "High-quality Markdown to Word converter using docx-js",
+  "main": "md_to_docx_converter.js",
+  "bin": {
+    "md2docx": "./md_to_docx_converter.js"
+  },
+  "scripts": {
+    "test": "node md_to_docx_converter.js test.md"
+  },
+  "keywords": [
+    "markdown",
+    "docx",
+    "converter",
+    "word"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "docx": "^8.5.0"
+  }
+}

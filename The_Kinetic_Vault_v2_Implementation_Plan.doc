@@ -1,0 +1,529 @@
+<html xmlns:o="urn:schemas-microsoft-com:office:office"
+xmlns:w="urn:schemas-microsoft-com:office:word"
+xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="UTF-8">
+<meta name="ProgId" content="Word.Document">
+<meta name="Generator" content="Microsoft Word 15">
+<title>The Kinetic Vault v2.0 — AI-Powered ITAM Implementation Plan</title>
+<style>
+  body { font-family: 'Segoe UI', Arial, sans-serif; font-size: 11pt; line-height: 1.6; color: #1a1a2e; margin: 60px; }
+  h1 { font-size: 24pt; color: #0d1b2a; border-bottom: 3px solid #00b894; padding-bottom: 12px; margin-top: 40px; }
+  h2 { font-size: 18pt; color: #1b4332; margin-top: 36px; border-bottom: 1px solid #dee2e6; padding-bottom: 8px; }
+  h3 { font-size: 14pt; color: #2d6a4f; margin-top: 24px; }
+  h4 { font-size: 12pt; color: #40916c; margin-top: 16px; }
+  table { border-collapse: collapse; width: 100%; margin: 16px 0; font-size: 10pt; }
+  th { background: #1b4332; color: #fff; padding: 10px 14px; text-align: left; font-weight: 600; }
+  td { padding: 8px 14px; border: 1px solid #dee2e6; }
+  tr:nth-child(even) { background: #f8f9fa; }
+  .badge { display: inline-block; padding: 3px 10px; border-radius: 12px; font-size: 9pt; font-weight: 600; }
+  .badge-p0 { background: #ffe0e0; color: #c0392b; }
+  .badge-p1 { background: #fff3cd; color: #856404; }
+  .badge-p2 { background: #d4edda; color: #155724; }
+  .badge-p3 { background: #d1ecf1; color: #0c5460; }
+  .badge-ai { background: #e8daef; color: #6c3483; }
+  .phase-header { background: linear-gradient(135deg, #1b4332, #2d6a4f); color: white; padding: 16px 24px; border-radius: 8px; margin: 30px 0 20px; }
+  .phase-header h2 { color: white; border: none; margin: 0; padding: 0; }
+  .phase-header p { color: #b7e4c7; margin: 4px 0 0; font-size: 10pt; }
+  .info-box { background: #e8f5e9; border-left: 4px solid #00b894; padding: 14px 18px; margin: 16px 0; border-radius: 0 8px 8px 0; }
+  .warning-box { background: #fff8e1; border-left: 4px solid #ffa726; padding: 14px 18px; margin: 16px 0; border-radius: 0 8px 8px 0; }
+  code { font-family: 'Consolas', monospace; background: #f1f3f5; padding: 2px 6px; border-radius: 3px; font-size: 10pt; }
+  .page-break { page-break-before: always; }
+  .cover { text-align: center; padding: 120px 0 60px; }
+  .cover h1 { font-size: 36pt; border: none; color: #1b4332; }
+  .cover .subtitle { font-size: 16pt; color: #6c757d; margin: 8px 0; }
+  .cover .version { font-size: 12pt; color: #adb5bd; margin-top: 30px; }
+  .toc { margin: 30px 0; }
+  .toc a { text-decoration: none; color: #1b4332; }
+  .toc li { margin: 6px 0; }
+  .metric-grid { display: flex; gap: 16px; flex-wrap: wrap; margin: 16px 0; }
+  .metric-card { border: 1px solid #dee2e6; border-radius: 8px; padding: 16px; text-align: center; flex: 1; min-width: 120px; }
+  .metric-card .value { font-size: 24pt; font-weight: 700; color: #1b4332; }
+  .metric-card .label { font-size: 9pt; color: #6c757d; text-transform: uppercase; }
+  ul { margin: 8px 0; }
+  li { margin: 4px 0; }
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════ COVER PAGE ═══════════════════ -->
+<div class="cover">
+  <p style="font-size: 48pt;">🔐</p>
+  <h1>The Kinetic Vault v2.0</h1>
+  <p class="subtitle">AI-Powered Enterprise IT Asset Management System</p>
+  <p class="subtitle">Implementation Plan</p>
+  <hr style="width: 200px; margin: 40px auto; border: 2px solid #00b894;">
+  <p class="version"><strong>Phiên bản:</strong> 2.0 — "Intelligent Vault"</p>
+  <p class="version"><strong>Ngày tạo:</strong> 25/04/2026</p>
+  <p class="version"><strong>Timeline:</strong> 10 Tuần (5 Phases)</p>
+  <p class="version"><strong>Tech Stack:</strong> Node.js · React 19 · PostgreSQL 16 · Docker · AI/ML</p>
+</div>
+
+<div class="page-break"></div>
+
+<!-- ═══════════════════ TABLE OF CONTENTS ═══════════════════ -->
+<h1>Mục lục</h1>
+<div class="toc">
+<ol>
+  <li><a href="#overview">Tổng quan dự án</a></li>
+  <li><a href="#architecture">Kiến trúc hệ thống v2.0</a></li>
+  <li><a href="#timeline">Timeline & Milestones</a></li>
+  <li><a href="#phase1">Phase 1 — Core Foundation (Tuần 1-2)</a></li>
+  <li><a href="#phase2">Phase 2 — Operations (Tuần 3-4)</a></li>
+  <li><a href="#phase3">Phase 3 — Finance & Compliance (Tuần 5-6)</a></li>
+  <li><a href="#phase4">Phase 4 — AI Intelligence (Tuần 7-8)</a></li>
+  <li><a href="#phase5">Phase 5 — Polish & Deploy (Tuần 9-10)</a></li>
+  <li><a href="#database">Database Schema v2.0</a></li>
+  <li><a href="#dependencies">Dependencies & Tech</a></li>
+  <li><a href="#verification">Verification Plan</a></li>
+  <li><a href="#summary">Tóm tắt</a></li>
+</ol>
+</div>
+
+<div class="page-break"></div>
+
+<!-- ═══════════════════ 1. OVERVIEW ═══════════════════ -->
+<h1 id="overview">1. Tổng quan dự án</h1>
+
+<h3>1.1 Mô tả</h3>
+<p>Nâng cấp hệ thống <strong>The Kinetic Vault</strong> từ phiên bản cơ bản (quản lý tài sản đơn giản) thành hệ thống <strong>ITAM (IT Asset Management)</strong> hoàn chỉnh, tích hợp trí tuệ nhân tạo (AI), triển khai nội bộ (On-Premises), customize riêng cho doanh nghiệp.</p>
+
+<h3>1.2 Mục tiêu</h3>
+<ul>
+  <li>Quản lý toàn bộ vòng đời tài sản IT: Mua → Triển khai → Sử dụng → Bảo trì → Thanh lý</li>
+  <li>Tích hợp 6 module AI: Dự đoán bảo trì, Đề xuất thông minh, Phát hiện bất thường, Tìm kiếm NLP, OCR Scanner, Đánh giá rủi ro</li>
+  <li>Đáp ứng chuẩn ITIL/ISO 19770</li>
+  <li>Hỗ trợ song ngữ Việt-Anh</li>
+</ul>
+
+<h3>1.3 Tổng quan metrics</h3>
+<table>
+  <tr><th>Metric</th><th>Giá trị</th></tr>
+  <tr><td>Tổng số Phase</td><td><strong>5 Phases</strong></td></tr>
+  <tr><td>Thời gian</td><td><strong>10 tuần</strong> (~50 ngày làm việc)</td></tr>
+  <tr><td>Tính năng mới</td><td><strong>25+ features</strong></td></tr>
+  <tr><td>Trang mới (Frontend)</td><td><strong>8 pages</strong></td></tr>
+  <tr><td>Components mới</td><td><strong>15+ components</strong></td></tr>
+  <tr><td>API routes mới</td><td><strong>10+ files</strong></td></tr>
+  <tr><td>Database tables mới</td><td><strong>6 tables</strong></td></tr>
+  <tr><td>AI modules</td><td><strong>6 modules</strong></td></tr>
+</table>
+
+<h3>1.4 Hiện trạng</h3>
+<table>
+  <tr><th>Module</th><th>Có</th><th>Thiếu</th><th>Coverage</th></tr>
+  <tr><td>Auth & RBAC</td><td>4/5</td><td>1</td><td>80%</td></tr>
+  <tr><td>Asset CRUD</td><td>4/7</td><td>3</td><td>57%</td></tr>
+  <tr><td>Dashboard & Analytics</td><td>3/6</td><td>3</td><td>50%</td></tr>
+  <tr><td>Request/Ticketing</td><td>3/4</td><td>1</td><td>75%</td></tr>
+  <tr><td>Import/Export</td><td>1/2</td><td>1</td><td>50%</td></tr>
+  <tr><td>User Management</td><td>0/3</td><td>3</td><td>0%</td></tr>
+  <tr><td>System Admin & Settings</td><td>0/4</td><td>4</td><td>0%</td></tr>
+  <tr><td>AI Features</td><td>1/7</td><td>6</td><td>14%</td></tr>
+  <tr><td>UX Infrastructure</td><td>1/6</td><td>5</td><td>17%</td></tr>
+  <tr><td><strong>TỔNG</strong></td><td colspan="2"></td><td><strong>~45%</strong></td></tr>
+</table>
+
+<div class="page-break"></div>
+
+<!-- ═══════════════════ 2. ARCHITECTURE ═══════════════════ -->
+<h1 id="architecture">2. Kiến trúc hệ thống v2.0</h1>
+
+<h3>2.1 Tech Stack</h3>
+<table>
+  <tr><th>Layer</th><th>Technology</th><th>Version</th></tr>
+  <tr><td>Frontend</td><td>React + Vite</td><td>19.1 + 8.0</td></tr>
+  <tr><td>Backend</td><td>Node.js + Express</td><td>20 + 4.21</td></tr>
+  <tr><td>Database</td><td>PostgreSQL</td><td>16 (UUID, JSONB, GIN)</td></tr>
+  <tr><td>Auth</td><td>JWT + bcryptjs</td><td>—</td></tr>
+  <tr><td>AI/NLP</td><td>Gemini API (optional)</td><td>—</td></tr>
+  <tr><td>OCR</td><td>Tesseract.js</td><td>5.1</td></tr>
+  <tr><td>Charts</td><td>Recharts</td><td>3.8</td></tr>
+  <tr><td>Deployment</td><td>Docker Compose</td><td>3.8</td></tr>
+</table>
+
+<h3>2.2 Kiến trúc tổng quan</h3>
+<div class="info-box">
+  <strong>Frontend (React SPA)</strong> → REST API + JWT → <strong>Backend (Express)</strong> → Knex.js → <strong>PostgreSQL 16</strong><br><br>
+  <strong>AI Engine</strong> (Predictor, Anomaly Detector, NLP, OCR, Risk Scorer) chạy server-side, optional kết nối Gemini API cho NLP nâng cao.
+</div>
+
+<div class="page-break"></div>
+
+<!-- ═══════════════════ 3. TIMELINE ═══════════════════ -->
+<h1 id="timeline">3. Timeline & Milestones</h1>
+
+<table>
+  <tr>
+    <th>Phase</th>
+    <th>Tên</th>
+    <th>Thời gian</th>
+    <th>Milestone</th>
+    <th>Features</th>
+  </tr>
+  <tr>
+    <td><span class="badge badge-p0">P1</span></td>
+    <td><strong>Core Foundation</strong></td>
+    <td>Tuần 1-2<br>28/04 — 09/05</td>
+    <td>Tất cả CRUD cơ bản hoạt động với UX tốt</td>
+    <td>Toast, Asset Detail, Users, Settings, Profile</td>
+  </tr>
+  <tr>
+    <td><span class="badge badge-p1">P2</span></td>
+    <td><strong>Operations</strong></td>
+    <td>Tuần 3-4<br>12/05 — 23/05</td>
+    <td>Quy trình IT chuyên nghiệp</td>
+    <td>Check-in/out, Bulk ops, Export, Audit, Search</td>
+  </tr>
+  <tr>
+    <td><span class="badge badge-p2">P3</span></td>
+    <td><strong>Finance & Compliance</strong></td>
+    <td>Tuần 5-6<br>26/05 — 06/06</td>
+    <td>Đáp ứng yêu cầu tài chính</td>
+    <td>Depreciation, License, Transfers, Reports, QR</td>
+  </tr>
+  <tr>
+    <td><span class="badge badge-ai">P4</span></td>
+    <td><strong>AI Intelligence</strong></td>
+    <td>Tuần 7-8<br>09/06 — 20/06</td>
+    <td>6 AI features hoạt động</td>
+    <td>Predictor, Recommendations, Anomaly, NLP, OCR, Risk</td>
+  </tr>
+  <tr>
+    <td><span class="badge badge-p3">P5</span></td>
+    <td><strong>Polish & Deploy</strong></td>
+    <td>Tuần 9-10<br>23/06 — 04/07</td>
+    <td>Production-ready</td>
+    <td>Mobile, i18n, Security, Performance, Testing</td>
+  </tr>
+</table>
+
+<div class="page-break"></div>
+
+<!-- ═══════════════════ PHASE 1 ═══════════════════ -->
+<div class="phase-header">
+  <h2 id="phase1">Phase 1 — Core Foundation</h2>
+  <p>Tuần 1-2 | 28/04 — 09/05/2026 | Mục tiêu: Hệ thống dùng được cho team IT</p>
+</div>
+
+<h3>1.1 Toast Notification System (2 ngày)</h3>
+<p>Hệ thống thông báo toàn cục cho mọi action (tạo/sửa/xóa/lỗi)</p>
+<table>
+  <tr><th>Action</th><th>File</th><th>Chi tiết</th></tr>
+  <tr><td>NEW</td><td><code>client/src/components/Toast.jsx</code></td><td>Toast container, 4 loại (success/error/warning/info), auto-dismiss 4s, animation slide-in/out, stack multiple</td></tr>
+  <tr><td>NEW</td><td><code>client/src/context/ToastContext.jsx</code></td><td>React Context + useReducer, <code>showToast(message, type)</code>, queue max 5</td></tr>
+  <tr><td>MODIFY</td><td><code>client/src/main.jsx</code></td><td>Wrap ToastProvider</td></tr>
+  <tr><td>MODIFY</td><td><code>client/src/styles/kinetic-vault.css</code></td><td>Toast animations CSS</td></tr>
+  <tr><td>MODIFY</td><td>Tất cả pages</td><td>Thêm showToast() sau mỗi API call</td></tr>
+</table>
+
+<h3>1.2 Asset Detail Page (3 ngày)</h3>
+<p>Trang xem chi tiết tài sản với đầy đủ thông tin, lịch sử, specs</p>
+<table>
+  <tr><th>Action</th><th>File</th><th>Chi tiết</th></tr>
+  <tr><td>NEW</td><td><code>client/src/pages/AssetDetail.jsx</code></td><td>Header (tag, name, status) + 5 Tabs (Overview, Specs, History, Attachments, Depreciation) + Actions + Sidebar</td></tr>
+  <tr><td>MODIFY</td><td><code>client/src/App.jsx</code></td><td>Route: <code>/assets/:id</code></td></tr>
+  <tr><td>MODIFY</td><td><code>client/src/pages/Inventory.jsx</code></td><td>Click row → navigate to detail</td></tr>
+  <tr><td>MODIFY</td><td><code>client/src/api.js</code></td><td>Thêm <code>getAssetHistory(id)</code></td></tr>
+</table>
+
+<h3>1.3 User Management Page (3 ngày)</h3>
+<p>CRUD users cho SuperAdmin: table, search, create/edit modal, deactivate, reset password</p>
+<table>
+  <tr><th>Action</th><th>File</th><th>Chi tiết</th></tr>
+  <tr><td>NEW</td><td><code>client/src/pages/Users.jsx</code></td><td>Data table + search/filter + CRUD modal + reset password + view assigned assets</td></tr>
+  <tr><td>MODIFY</td><td><code>client/src/App.jsx</code></td><td>Route: <code>/users</code></td></tr>
+  <tr><td>MODIFY</td><td><code>client/src/components/Layout.jsx</code></td><td>Nav item "Users" (SuperAdmin only)</td></tr>
+  <tr><td>MODIFY</td><td><code>src/routes/users.routes.js</code></td><td>Thêm <code>PUT /api/users/:id/reset-password</code> + auth middleware</td></tr>
+</table>
+
+<h3>1.4 Settings Page (2 ngày)</h3>
+<p>Admin quản lý danh mục thiết bị, vị trí, phòng ban — không cần sửa SQL</p>
+<table>
+  <tr><th>Action</th><th>File</th><th>Chi tiết</th></tr>
+  <tr><td>NEW</td><td><code>client/src/pages/Settings.jsx</code></td><td>3 tabs: Categories | Locations | Departments — mỗi tab có CRUD</td></tr>
+  <tr><td>MODIFY</td><td><code>src/routes/categories.routes.js</code></td><td>Thêm POST, PUT, DELETE</td></tr>
+  <tr><td>MODIFY</td><td><code>src/routes/locations.routes.js</code></td><td>Thêm POST, PUT, DELETE</td></tr>
+  <tr><td>MODIFY</td><td><code>src/routes/departments.routes.js</code></td><td>Thêm POST, PUT, DELETE</td></tr>
+</table>
+
+<h3>1.5 Profile & Password Change (1 ngày)</h3>
+<table>
+  <tr><th>Action</th><th>File</th><th>Chi tiết</th></tr>
+  <tr><td>NEW</td><td><code>src/routes/profile.routes.js</code></td><td>GET/PUT profile, PUT password (verify old → set new)</td></tr>
+  <tr><td>NEW</td><td><code>client/src/pages/Profile.jsx</code></td><td>Edit name/avatar, change password, view assigned devices</td></tr>
+</table>
+
+<div class="page-break"></div>
+
+<!-- ═══════════════════ PHASE 2 ═══════════════════ -->
+<div class="phase-header">
+  <h2 id="phase2">Phase 2 — Operations</h2>
+  <p>Tuần 3-4 | 12/05 — 23/05/2026 | Mục tiêu: Quy trình IT chuyên nghiệp</p>
+</div>
+
+<h3>2.1 Check-in / Check-out Workflow (3 ngày)</h3>
+<p>Quy trình giao/nhận thiết bị có log đầy đủ</p>
+<table>
+  <tr><th>Action</th><th>File</th><th>Chi tiết</th></tr>
+  <tr><td>NEW</td><td><code>migrations/003_check_logs.sql</code></td><td>Table <code>check_logs</code>: asset_id, action, from/to user, dates, condition_notes</td></tr>
+  <tr><td>NEW</td><td><code>src/routes/checkout.routes.js</code></td><td>POST checkout, POST checkin, GET check-history</td></tr>
+  <tr><td>NEW</td><td><code>client/src/components/CheckoutModal.jsx</code></td><td>Form: select user, expected return date, notes</td></tr>
+</table>
+
+<h3>2.2 Bulk Operations (2 ngày)</h3>
+<table>
+  <tr><th>Action</th><th>File</th><th>Chi tiết</th></tr>
+  <tr><td>MODIFY</td><td><code>client/src/pages/Inventory.jsx</code></td><td>Checkbox multi-select + bulk action toolbar</td></tr>
+  <tr><td>MODIFY</td><td><code>src/routes/assets.routes.js</code></td><td>POST bulk-update, POST bulk-delete</td></tr>
+</table>
+
+<h3>2.3 Export CSV / Excel / PDF (2 ngày)</h3>
+<table>
+  <tr><th>Action</th><th>File</th><th>Chi tiết</th></tr>
+  <tr><td>NEW</td><td><code>src/routes/export.routes.js</code></td><td>GET export/assets?format=csv|xlsx|pdf — RBAC filtered</td></tr>
+  <tr><td>MODIFY</td><td>Dashboard, Inventory pages</td><td>Export dropdown button</td></tr>
+</table>
+
+<h3>2.4 Audit Log Viewer (2 ngày)</h3>
+<table>
+  <tr><th>Action</th><th>File</th><th>Chi tiết</th></tr>
+  <tr><td>NEW</td><td><code>src/routes/audit.routes.js</code></td><td>GET audit-logs (filter by user, action, date range)</td></tr>
+  <tr><td>NEW</td><td><code>client/src/pages/AuditLogs.jsx</code></td><td>Timeline view + diff view + filters + pagination</td></tr>
+</table>
+
+<h3>2.5 Advanced Search (2 ngày)</h3>
+<table>
+  <tr><th>Action</th><th>File</th><th>Chi tiết</th></tr>
+  <tr><td>MODIFY</td><td><code>client/src/pages/Inventory.jsx</code></td><td>Advanced filter panel: date range, cost range, multi-status, JSONB search, saved presets</td></tr>
+</table>
+
+<h3>2.6 Warranty Dashboard Enhanced (1 ngày)</h3>
+<table>
+  <tr><th>Action</th><th>File</th><th>Chi tiết</th></tr>
+  <tr><td>MODIFY</td><td><code>client/src/pages/Dashboard.jsx</code></td><td>Warranty section: expiring this month / 3 months / expired — color-coded cards</td></tr>
+</table>
+
+<div class="page-break"></div>
+
+<!-- ═══════════════════ PHASE 3 ═══════════════════ -->
+<div class="phase-header">
+  <h2 id="phase3">Phase 3 — Finance & Compliance</h2>
+  <p>Tuần 5-6 | 26/05 — 06/06/2026 | Mục tiêu: Đáp ứng yêu cầu tài chính & kiểm toán</p>
+</div>
+
+<h3>3.1 Depreciation Tracking (3 ngày)</h3>
+<table>
+  <tr><th>Action</th><th>File</th><th>Chi tiết</th></tr>
+  <tr><td>NEW</td><td><code>migrations/004_depreciation.sql</code></td><td>Thêm cột: depreciation_method, useful_life_years, salvage_value. Table: depreciation_records</td></tr>
+  <tr><td>NEW</td><td><code>src/routes/depreciation.routes.js</code></td><td>GET /:id/depreciation, GET summary. Auto-calculate: (cost - salvage) / useful_life</td></tr>
+  <tr><td>MODIFY</td><td>Asset Detail + Dashboard</td><td>Tab Depreciation + Total Book Value widget</td></tr>
+</table>
+
+<h3>3.2 License Compliance (2 ngày)</h3>
+<table>
+  <tr><th>Action</th><th>File</th><th>Chi tiết</th></tr>
+  <tr><td>NEW</td><td><code>client/src/pages/Licenses.jsx</code></td><td>License list: vendor, seats total/used/available, expiry, compliance score</td></tr>
+  <tr><td>MODIFY</td><td><code>src/routes/dashboard.routes.js</code></td><td>GET license-compliance endpoint</td></tr>
+</table>
+
+<h3>3.3 Asset Transfer Log (2 ngày)</h3>
+<table>
+  <tr><th>Action</th><th>File</th><th>Chi tiết</th></tr>
+  <tr><td>NEW</td><td><code>migrations/005_transfers.sql</code></td><td>Table: asset_transfers (from/to dept/user, reason, timestamp)</td></tr>
+  <tr><td>NEW</td><td><code>src/routes/transfers.routes.js</code></td><td>POST transfer, GET history</td></tr>
+  <tr><td>NEW</td><td><code>client/src/components/TransferModal.jsx</code></td><td>Transfer form trên Asset Detail</td></tr>
+</table>
+
+<h3>3.4 Report Builder (3 ngày)</h3>
+<table>
+  <tr><th>Action</th><th>File</th><th>Chi tiết</th></tr>
+  <tr><td>NEW</td><td><code>client/src/pages/Reports.jsx</code></td><td>6 prebuilt reports: Asset Summary, Cost Analysis, Warranty Expiry, Depreciation, Utilization, License Compliance — mỗi report có table + chart + export</td></tr>
+  <tr><td>NEW</td><td><code>src/routes/reports.routes.js</code></td><td>Aggregate endpoints cho từng report type</td></tr>
+</table>
+
+<h3>3.5 QR Code & Print Labels (2 ngày)</h3>
+<table>
+  <tr><th>Action</th><th>File</th><th>Chi tiết</th></tr>
+  <tr><td>NEW</td><td><code>client/src/components/QRCodeGenerator.jsx</code></td><td>QR code chứa asset URL + tag. Print layout. Bulk print PDF</td></tr>
+</table>
+
+<div class="page-break"></div>
+
+<!-- ═══════════════════ PHASE 4 ═══════════════════ -->
+<div class="phase-header" style="background: linear-gradient(135deg, #4a148c, #6a1b9a);">
+  <h2 id="phase4">Phase 4 — AI Intelligence 🤖</h2>
+  <p>Tuần 7-8 | 09/06 — 20/06/2026 | Mục tiêu: Hệ thống thông minh, dự đoán, tối ưu</p>
+</div>
+
+<div class="info-box">
+  <strong>6 AI Modules:</strong> Predictive Maintenance · Smart Recommendations · Anomaly Detection · NLP Search · OCR Scanner · Risk Scoring & Budget Forecast
+</div>
+
+<h3>4.1 AI Predictive Maintenance Engine (3 ngày)</h3>
+<p><strong>Mô tả:</strong> Dự đoán khi nào thiết bị cần bảo trì hoặc thay thế</p>
+<table>
+  <tr><th>Action</th><th>File</th><th>Chi tiết</th></tr>
+  <tr><td>NEW</td><td><code>migrations/006_ai_predictions.sql</code></td><td>Tables: ai_predictions (asset_id, type, confidence, severity), ai_model_config</td></tr>
+  <tr><td>NEW</td><td><code>src/ai/predictor.js</code></td><td>Weighted risk score: age (30%) + repair_frequency (25%) + category_reliability (20%) + cost_ratio (15%) + environment (10%)</td></tr>
+  <tr><td>NEW</td><td><code>src/ai/scheduler.js</code></td><td>Cron job hàng đêm scan assets → generate predictions</td></tr>
+  <tr><td>NEW</td><td><code>src/routes/ai-predictions.routes.js</code></td><td>GET predictions, GET by asset, PUT acknowledge, POST run scan</td></tr>
+  <tr><td>NEW</td><td><code>client/src/components/AIInsightsPanel.jsx</code></td><td>Dashboard widget: Top 5 risky assets + confidence %</td></tr>
+</table>
+
+<h3>4.2 Smart Recommendations (2 ngày)</h3>
+<p><strong>Mô tả:</strong> AI đề xuất thông minh cho quản lý IT</p>
+<div class="info-box">
+  <strong>5 loại đề xuất:</strong><br>
+  • <strong>REPLACEMENT:</strong> "Dell OptiPlex 3060 nên thay thế — đã quá EOL 2 năm"<br>
+  • <strong>REDISTRIBUTION:</strong> "Production có 12 laptops, Finance chỉ 3 — cân nhắc phân bổ lại"<br>
+  • <strong>COST_SAVING:</strong> "5 license M365 không ai dùng — tiết kiệm $1,200/năm"<br>
+  • <strong>PROCUREMENT:</strong> "Cần mua thêm 5 laptops trong Q3 dựa trên tốc độ tăng trưởng"<br>
+  • <strong>MAINTENANCE:</strong> "Server R750 cần kiểm tra — 18 tháng chưa bảo trì"
+</div>
+
+<h3>4.3 Anomaly Detection (2 ngày)</h3>
+<p><strong>Phát hiện:</strong></p>
+<ul>
+  <li><strong>COST_SPIKE:</strong> Chi phí sửa > 50% giá mua</li>
+  <li><strong>UNUSUAL_REQUESTS:</strong> Request tăng đột biến (> 2 standard deviations)</li>
+  <li><strong>GHOST_ASSETS:</strong> Thiết bị "Active" không ai dùng > 6 tháng</li>
+  <li><strong>DUPLICATE_SERIAL:</strong> Serial number trùng lặp</li>
+  <li><strong>RAPID_TRANSFER:</strong> Chuyển > 3 lần/tháng</li>
+</ul>
+
+<h3>4.4 NLP Smart Search (2 ngày)</h3>
+<p><strong>Mô tả:</strong> Tìm kiếm bằng ngôn ngữ tự nhiên (Tiếng Việt + English)</p>
+<div class="info-box">
+  <strong>Ví dụ:</strong><br>
+  • "Laptop phòng Production cấp năm 2024" → filter: category=Laptop, dept=Production, year=2024<br>
+  • "Thiết bị sắp hết bảo hành" → filter: warranty &lt; 30 days<br>
+  • "Server có RAM trên 64GB" → JSONB search: details-&gt;ram &gt; 64<br>
+  • "Ai đang giữ MacBook?" → search: name ILIKE '%MacBook%', return assigned_user
+</div>
+
+<h3>4.5 OCR Asset Scanner (2 ngày)</h3>
+<p>Chụp ảnh nhãn thiết bị → Tesseract.js → tự động điền thông tin vào form</p>
+
+<h3>4.6 AI Risk Scoring & Smart Budgeting (1 ngày)</h3>
+<p><strong>Risk Score (0-100):</strong> Age vs EOL (30%) + Repair History (25%) + Warranty Status (20%) + Value (15%) + Usage (10%)</p>
+<p><strong>Budget Forecast:</strong> Dự kiến chi phí thay thế + bảo trì cho quý tiếp theo</p>
+
+<div class="page-break"></div>
+
+<!-- ═══════════════════ PHASE 5 ═══════════════════ -->
+<div class="phase-header" style="background: linear-gradient(135deg, #0d47a1, #1565c0);">
+  <h2 id="phase5">Phase 5 — Polish & Deploy</h2>
+  <p>Tuần 9-10 | 23/06 — 04/07/2026 | Mục tiêu: Production-ready</p>
+</div>
+
+<table>
+  <tr><th>Feature</th><th>Thời gian</th><th>Chi tiết</th></tr>
+  <tr><td>Responsive Mobile</td><td>2 ngày</td><td>Hamburger menu, card view tables, touch-friendly, 320px-1440px</td></tr>
+  <tr><td>i18n Vietnamese/English</td><td>2 ngày</td><td>JSON translation files, language toggle, all UI text</td></tr>
+  <tr><td>Dark/Light Mode</td><td>1 ngày</td><td>Light palette, toggle switch, save preference</td></tr>
+  <tr><td>Backup & Restore</td><td>2 ngày</td><td>pg_dump from UI, download/upload, auto daily schedule</td></tr>
+  <tr><td>Security & Performance</td><td>2 ngày</td><td>Rate limiting, XSS protection, compression, caching, code splitting, Lighthouse &gt; 90</td></tr>
+  <tr><td>Testing & Documentation</td><td>2 ngày</td><td>Integration tests, cross-browser, README update, API docs, user guide VN</td></tr>
+</table>
+
+<div class="page-break"></div>
+
+<!-- ═══════════════════ DATABASE ═══════════════════ -->
+<h1 id="database">9. Database Schema v2.0</h1>
+
+<h3>New Tables</h3>
+<table>
+  <tr><th>Table</th><th>Phase</th><th>Key Columns</th></tr>
+  <tr><td><code>check_logs</code></td><td>P2</td><td>asset_id, action, from/to user, dates, condition_notes</td></tr>
+  <tr><td><code>depreciation_records</code></td><td>P3</td><td>asset_id, fiscal_year, opening/depreciation/closing values</td></tr>
+  <tr><td><code>asset_transfers</code></td><td>P3</td><td>asset_id, from/to dept/user, transferred_by, reason</td></tr>
+  <tr><td><code>attachments</code></td><td>P3</td><td>asset_id, filename, url, file_type, uploaded_by</td></tr>
+  <tr><td><code>ai_predictions</code></td><td>P4</td><td>asset_id, prediction_type, confidence, severity, details (JSONB)</td></tr>
+  <tr><td><code>ai_model_config</code></td><td>P4</td><td>model_name, parameters (JSONB), last_trained_at</td></tr>
+</table>
+
+<h3>Modified Tables</h3>
+<table>
+  <tr><th>Table</th><th>New Columns</th></tr>
+  <tr><td><code>assets</code></td><td>depreciation_method, useful_life_years, salvage_value, risk_score</td></tr>
+  <tr><td><code>users</code></td><td>last_login_at, preferences (JSONB)</td></tr>
+</table>
+
+<div class="page-break"></div>
+
+<!-- ═══════════════════ DEPENDENCIES ═══════════════════ -->
+<h1 id="dependencies">10. Dependencies mới</h1>
+
+<h3>Backend</h3>
+<table>
+  <tr><th>Package</th><th>Mục đích</th></tr>
+  <tr><td><code>pdfkit</code></td><td>PDF generation (reports, labels)</td></tr>
+  <tr><td><code>qrcode</code></td><td>QR code server-side</td></tr>
+  <tr><td><code>tesseract.js</code></td><td>OCR engine</td></tr>
+  <tr><td><code>express-rate-limit</code></td><td>Rate limiting</td></tr>
+  <tr><td><code>compression</code></td><td>Gzip response</td></tr>
+  <tr><td><code>xss</code></td><td>XSS protection</td></tr>
+</table>
+
+<h3>Frontend</h3>
+<table>
+  <tr><th>Package</th><th>Mục đích</th></tr>
+  <tr><td><code>qrcode.react</code></td><td>QR code React component</td></tr>
+  <tr><td><code>react-to-print</code></td><td>Print support</td></tr>
+  <tr><td><code>date-fns</code></td><td>Date formatting & i18n</td></tr>
+</table>
+
+<!-- ═══════════════════ VERIFICATION ═══════════════════ -->
+<h1 id="verification">11. Verification Plan</h1>
+
+<h3>Performance Targets</h3>
+<table>
+  <tr><th>Metric</th><th>Target</th></tr>
+  <tr><td>API response time</td><td>&lt; 200ms (p95)</td></tr>
+  <tr><td>Dashboard load</td><td>&lt; 2 seconds</td></tr>
+  <tr><td>Search results</td><td>&lt; 500ms</td></tr>
+  <tr><td>Frontend bundle</td><td>&lt; 500KB gzipped</td></tr>
+  <tr><td>Lighthouse score</td><td>&gt; 90</td></tr>
+</table>
+
+<h3>Testing Strategy</h3>
+<ul>
+  <li><strong>Unit Tests:</strong> Jest cho mỗi AI module, route handler</li>
+  <li><strong>Integration:</strong> Full API flow tests (auth → CRUD → export)</li>
+  <li><strong>RBAC:</strong> Login 3 roles → verify permissions</li>
+  <li><strong>Cross-browser:</strong> Chrome, Firefox, Edge</li>
+  <li><strong>Docker:</strong> <code>docker compose up -d --build</code> → verify full stack</li>
+</ul>
+
+<div class="page-break"></div>
+
+<!-- ═══════════════════ SUMMARY ═══════════════════ -->
+<h1 id="summary">12. Tóm tắt</h1>
+
+<table>
+  <tr><th>Hạng mục</th><th>Giá trị</th></tr>
+  <tr><td>Tổng số Phase</td><td><strong>5</strong></td></tr>
+  <tr><td>Tổng thời gian</td><td><strong>10 tuần</strong> (50 ngày làm việc)</td></tr>
+  <tr><td>Features mới</td><td><strong>25+</strong></td></tr>
+  <tr><td>Frontend pages mới</td><td><strong>8</strong> (Detail, Users, Settings, Audit, Reports, Licenses, Profile, AI Dashboard)</td></tr>
+  <tr><td>Components mới</td><td><strong>15+</strong></td></tr>
+  <tr><td>API routes mới</td><td><strong>10+ files</strong></td></tr>
+  <tr><td>Database tables mới</td><td><strong>6</strong></td></tr>
+  <tr><td>AI modules</td><td><strong>6</strong></td></tr>
+  <tr><td>Coverage mục tiêu</td><td><strong>45% → 95%</strong></td></tr>
+</table>
+
+<div class="info-box">
+  <strong>Kết quả:</strong> Sau 10 tuần, The Kinetic Vault v2.0 sẽ là hệ thống ITAM hoàn chỉnh, tích hợp AI, custom cho doanh nghiệp — ngang tầm với các giải pháp thương mại mà không tốn chi phí license.
+</div>
+
+<br><br>
+<hr>
+<p style="text-align: center; color: #adb5bd; font-size: 9pt;">
+  The Kinetic Vault v2.0 — AI-Powered ITAM Implementation Plan<br>
+  © 2026 — Internal Use Only
+</p>
+
+</body>
+</html>

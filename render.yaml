@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: kinetic-vault-api
+    env: node
+    plan: free
+    buildCommand: npm install
+    startCommand: npm run migrate && npm run seed && npm start
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: kinetic-vault-db
+          property: connectionString
+      - key: NODE_ENV
+        value: production
+      - key: JWT_SECRET
+        generateValue: true
+      - key: JWT_EXPIRES_IN
+        value: 7d
+      - key: FRONTEND_URL
+        value: https://tiny-semolina-ae7da3.netlify.app
+
+databases:
+  - name: kinetic-vault-db
+    plan: free
+    databaseName: kinetic_vault
+    user: vault_user

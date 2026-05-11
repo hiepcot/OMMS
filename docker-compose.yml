@@ -1,0 +1,76 @@
+version: '3.8'
+
+services:
+  # ─── Node.js API Server ───────────────────────────
+  api:
+    build: .
+    container_name: vault-api
+    restart: unless-stopped
+    ports:
+      - "${API_PORT:-3000}:3000"
+    environment:
+      - NODE_ENV=${NODE_ENV:-development}
+      - DATABASE_URL=postgresql://${DB_USER:-vault_admin}:${DB_PASSWORD:-vault_secret_2026}@db:5432/${DB_NAME:-vault_inventory}
+      - JWT_SECRET=${JWT_SECRET:-kinetic-vault-jwt-secret-key-2026}
+      - UPLOAD_DIR=/app/uploads
+    volumes:
+      - ./src:/app/src
+      - ./migrations:/app/migrations
+      - upload_data:/app/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - vault-network
+
+  # ─── PostgreSQL 16 Database ───────────────────────
+  db:
+    image: postgres:16-alpine
+    container_name: vault-db
+    restart: unless-stopped
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    environment:
+      POSTGRES_USER: ${DB_USER:-vault_admin}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-vault_secret_2026}
+      POSTGRES_DB: ${DB_NAME:-vault_inventory}
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./migrations:/docker-entrypoint-initdb.d
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-vault_admin} -d ${DB_NAME:-vault_inventory}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - vault-network
+
+  # ─── PGAdmin 4 ────────────────────────────────────
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: vault-pgadmin
+    restart: unless-stopped
+    ports:
+      - "${PGADMIN_PORT:-5050}:80"
+    environment:
+      PGADMIN_DEFAULT_EMAIL: ${PGADMIN_EMAIL:-admin@vault.local}
+      PGADMIN_DEFAULT_PASSWORD: ${PGADMIN_PASSWORD:-admin123}
+      PGADMIN_CONFIG_SERVER_MODE: "False"
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    depends_on:
+      - db
+    networks:
+      - vault-network
+
+volumes:
+  pg_data:
+    driver: local
+  upload_data:
+    driver: local
+  pgadmin_data:
+    driver: local
+
+networks:
+  vault-network:
+    driver: bridge
