@@ -21,9 +21,9 @@ const STATUS_COLORS = {
 }
 
 // ─── Animated Stat Card ──────────────────────────────────────────────────────
-function StatCard({ label, value, sub, icon, accent, trend }) {
+function StatCard({ label, value, sub, icon, accent, trend, onClick }) {
   return (
-    <div className="stat-card" style={{ position: 'relative', overflow: 'hidden' }}>
+    <div className="stat-card" style={{ position: 'relative', overflow: 'hidden', cursor: onClick ? 'pointer' : 'default' }} onClick={onClick}>
       {/* Decorative glow */}
       <div style={{
         position: 'absolute', top: -20, right: -20,
@@ -322,12 +322,12 @@ export default function Dashboard() {
       <div className="page-header">
         <div className="page-header-actions">
           <div>
-            <h1>{t.dashboard.title}</h1>
+            <h1>{t('dashboard.title')}</h1>
             <p style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              {t.dashboard.subtitle}
+              {t('dashboard.subtitle')}
               {lastRefresh && (
                 <span style={{ fontSize: '0.75rem', color: 'var(--outline)' }}>
-                  · {t.dashboard.lastUpdated} {lastRefresh.toLocaleTimeString()}
+                  · {t('dashboard.lastUpdated')} {lastRefresh.toLocaleTimeString()}
                 </span>
               )}
             </p>
@@ -335,12 +335,12 @@ export default function Dashboard() {
           <div style={{ display: 'flex', gap: 8 }}>
             <button className="btn btn-secondary btn-sm" onClick={loadDashboard}>
               <span className="material-symbols-outlined icon-sm">refresh</span>
-              {t.dashboard.refresh}
+              {t('dashboard.refresh')}
             </button>
             {user?.role !== 'User' && (
               <button className="btn btn-primary btn-sm" onClick={() => navigate('/assets/new')}>
                 <span className="material-symbols-outlined icon-sm">add</span>
-                {t.dashboard.addAsset}
+                {t('dashboard.addAsset')}
               </button>
             )}
           </div>
@@ -351,13 +351,14 @@ export default function Dashboard() {
       {stats && (
         <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(4, 1fr)', marginBottom: 24 }}>
           <StatCard
-            label={t.dashboard.totalAssets}
+            label={t('dashboard.totalAssets')}
             value={stats.totalAssets?.toLocaleString()}
             icon="inventory_2"
             accent="var(--primary)"
+            onClick={() => navigate('/inventory')}
           />
           <StatCard
-            label={t.dashboard.totalValue}
+            label={t('dashboard.totalValue')}
             value={stats.totalValue >= 1e6
               ? `$${(stats.totalValue / 1e6).toFixed(2)}M`
               : `$${(stats.totalValue || 0).toLocaleString()}`}
@@ -365,17 +366,19 @@ export default function Dashboard() {
             accent="#60a5fa"
           />
           <StatCard
-            label={t.dashboard.activeRate}
+            label={t('dashboard.activeRate')}
             value={`${stats.activePercentage}%`}
             icon="check_circle"
             accent="#4edea3"
+            onClick={() => navigate('/inventory', { state: { status: 'Active' } })}
           />
           <StatCard
-            label={t.dashboard.needsReplacement}
+            label={t('dashboard.needsReplacement')}
             value={stats.assetsToReplace}
             sub="Wait Scrap / EOL"
             icon="warning"
             accent={stats.assetsToReplace > 0 ? '#f87171' : '#4edea3'}
+            onClick={() => navigate('/inventory', { state: { status: 'Wait Scrap' } })}
           />
         </div>
       )}
@@ -401,9 +404,12 @@ export default function Dashboard() {
                     innerRadius={52} outerRadius={82}
                     paddingAngle={2}
                     strokeWidth={0}
+                    onClick={(data) => {
+                      if (data.department_id) navigate('/inventory', { state: { department_id: data.department_id } })
+                    }}
                   >
                     {distribution.map((_, i) => (
-                      <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} />
+                      <Cell key={i} fill={CHART_COLORS[i % CHART_COLORS.length]} style={{ cursor: 'pointer' }} />
                     ))}
                   </Pie>
                   <Tooltip content={<ChartTooltip />} />
@@ -411,7 +417,7 @@ export default function Dashboard() {
               </ResponsiveContainer>
               <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {distribution.map((d, i) => (
-                  <div key={d.department} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                  <div key={d.department} style={{ display: 'flex', alignItems: 'center', gap: 8, cursor: d.department_id ? 'pointer' : 'default' }} onClick={() => { if (d.department_id) navigate('/inventory', { state: { department_id: d.department_id } }) }}>
                     <div style={{
                       width: 8, height: 8, borderRadius: '50%', flexShrink: 0,
                       background: CHART_COLORS[i % CHART_COLORS.length],
@@ -450,7 +456,17 @@ export default function Dashboard() {
                 <XAxis type="number" stroke="#4a5568" fontSize={11} tickLine={false} />
                 <YAxis type="category" dataKey="category" stroke="#4a5568" fontSize={11} width={90} tickLine={false} />
                 <Tooltip content={<ChartTooltip />} cursor={{ fill: 'rgba(78,222,163,0.05)' }} />
-                <Bar dataKey="count" name="Số lượng" fill="#4edea3" radius={[0, 4, 4, 0]} barSize={12} />
+                <Bar 
+                  dataKey="count" 
+                  name="Số lượng" 
+                  fill="#4edea3" 
+                  radius={[0, 4, 4, 0]} 
+                  barSize={12} 
+                  onClick={(data) => {
+                    if (data.category_id) navigate('/inventory', { state: { category_id: data.category_id } })
+                  }}
+                  style={{ cursor: 'pointer' }}
+                />
               </BarChart>
             </ResponsiveContainer>
           ) : (
@@ -474,7 +490,7 @@ export default function Dashboard() {
           {categoryStats.length > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
               {categoryStats.slice(0, 8).map((cat, i) => (
-                <div key={cat.category}>
+                <div key={cat.category} style={{ cursor: cat.category_id ? 'pointer' : 'default' }} onClick={() => { if (cat.category_id) navigate('/inventory', { state: { category_id: cat.category_id } }) }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 4 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
                       <span className="material-symbols-outlined" style={{ fontSize: 16, color: CHART_COLORS[i % CHART_COLORS.length] }}>

@@ -1,0 +1,19 @@
+{
+  "enabled": true,
+  "url": "ldaps://10.1.1.100:636",
+  "baseDN": "DC=company,DC=local",
+  "bindDN": "4712@mascot.as",
+  "bindPassword": "Minhdeptrai2025@",
+  "userSearchBase": "OU=Users,DC=company,DC=local",
+  "userSearchFilter": "(&(objectClass=person)(sAMAccountName={{username}}))",
+  "groupSearchBase": "OU=Groups,DC=company,DC=local",
+  "roleMapping": {
+    "groupSuperAdmin": "IT-KineticVault-Admin",
+    "groupAdmin": "IT-KineticVault-Manager",
+    "groupUser": "Domain Users"
+  },
+  "tlsRejectUnauth": true,
+  "timeout": 5000,
+  "companyDomain": "company.local",
+  "updatedAt": "2026-05-12T02:18:06.502Z"
+}

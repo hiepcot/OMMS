@@ -251,6 +251,11 @@ router.post('/commit', async (req, res, next) => {
           start_using_date: startDate,
           details: JSON.stringify(details),
           factory_id: req.factoryId,
+          item_type: mapped.item_type || 'asset',
+          unit: mapped.unit || 'PCS',
+          quantity_on_hand: mapped.quantity_on_hand || mapped.quantity || mapped.QTY || 0,
+          min_stock: mapped.min_stock || mapped.MIN || null,
+          reorder_point: mapped.reorder_point || null,
         });
 
         importedCount++;

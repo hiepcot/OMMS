@@ -30,7 +30,12 @@ export default function Inventory() {
   const [loading, setLoading] = useState(true)
   const [viewMode, setViewMode] = useState('active') // 'active' | 'decommissioned'
   const [filters, setFilters] = useState({
-    search: '', category_id: '', status: '', department_id: '', page: 1, limit: 20,
+    search: '', 
+    category_id: location.state?.category_id || '', 
+    status: location.state?.status || '', 
+    department_id: location.state?.department_id || '', 
+    page: 1, 
+    limit: 20,
   })
 
   // ── Bulk Select State ─────────────────────────────────────────────────────
@@ -50,6 +55,16 @@ export default function Inventory() {
 
   // Re-fetch when navigating back to this page (e.g. after creating/editing an asset)
   useEffect(() => {
+    if (location.state) {
+      // If there's new state passed via navigation, update the filters to match
+      setFilters(prev => ({
+        ...prev,
+        category_id: location.state.category_id !== undefined ? location.state.category_id : prev.category_id,
+        status: location.state.status !== undefined ? location.state.status : prev.status,
+        department_id: location.state.department_id !== undefined ? location.state.department_id : prev.department_id,
+        page: 1
+      }))
+    }
     loadAssets()
   }, [location.key, location.state?.refresh])
 
@@ -77,7 +92,7 @@ export default function Inventory() {
       const res = viewMode === 'decommissioned'
         ? await api.getDecommissionedAssets(params)
         : await api.getAssets(params)
-      loadAssets()
+      setAssets(res.data || [])
       setPagination(res.pagination || {})
     } catch (err) {
       showToast(t('inventory.errors.loadFailed'), 'error')

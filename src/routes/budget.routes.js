@@ -84,7 +84,7 @@ router.get('/analyze', async (req, res, next) => {
       .where(b => b
         .where('transaction_type', 'like', '%repair%')
         .orWhere('transaction_type', 'like', '%maintenance%')
-        .orWhere('condition_after', 'Damaged')
+        .orWhere('condition', 'Damaged')
       )
       .groupBy('asset_id');
 

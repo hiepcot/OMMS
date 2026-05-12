@@ -141,11 +141,14 @@ export default function Budget() {
 
   function exportCSV() {
     const rows = selectedItems.length ? selectedItems : candidates
+    const csv = toCSV(rows, t)
+    const blob = new Blob([csv], { type:'text/csv;charset=utf-8;' })
+    const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
-    a.href = URL.createObjectURL(new Blob([toCSV(rows)], { type:'text/csv;charset=utf-8;' }))
+    a.href = url
     a.download = `budget-proposal-${new Date().getFullYear()+1}.csv`
     a.click()
-    showToast('✅ Đã export CSV', 'success')
+    showToast(t('common.exportSuccess').replace('{format}', 'CSV'), 'success')
   }
 
   const tabStyle = (id) => ({
@@ -203,7 +206,7 @@ export default function Budget() {
           <div className="stats-grid" style={{ gridTemplateColumns:'repeat(4,1fr)', marginBottom:32, gap:20 }}>
             <StatCard icon="inventory_2" label={t('budget.totalCandidates')} value={data.stats.total || 0} sub={t('budget.aboveThreshold')} color="var(--primary)" glass />
             <StatCard icon="priority_high" label={t('budget.criticalAssets')} value={data.stats.critical || 0} sub={t('budget.urgentSub')} color="#f87171" glass />
-            <StatCard icon="payments" label={t('budget.estBudget')} value={fmtCurrency(totalSelectedCost)} sub={`${selected.size} ${t('budget.selected')}`} color="#fbbf24" glass />
+            <StatCard icon="payments" label={t('budget.estBudget')} value={fmtCurrency(totalSelected)} sub={`${selected.size} ${t('budget.selected')}`} color="#fbbf24" glass />
             <StatCard icon="query_stats" label={t('budget.avgHealth')} value={`${Math.round(data.stats.avgScore*100 || 0)}%`} sub={t('budget.systemHealth')} color="#4edea3" glass />
           </div>
 

@@ -16,7 +16,7 @@ export default function Layout() {
     if (user?.role === 'SuperAdmin') {
       api.getFactories().then(setFactories).catch(console.error)
     }
-    const allowedLangs = user?.factory_name === 'Mascot Laos' ? ['en', 'la'] : ['en', 'vi'];
+    const allowedLangs = user?.factory_name === 'Mascot Laos' ? ['en', 'lo'] : ['en', 'vi'];
     if (!allowedLangs.includes(lang)) {
       changeLang('en');
     }
@@ -111,7 +111,7 @@ export default function Layout() {
                   // SuperAdmin sees all 3 languages
                   if (user?.role === 'SuperAdmin') return true;
                   // Mascot Laos users see EN + Lao
-                  if (user?.factory_name === 'Mascot Laos') return ['en', 'la'].includes(code);
+                  if (user?.factory_name === 'Mascot Laos') return ['en', 'lo'].includes(code);
                   // Default (Vietnam, GiaLai, unknown): EN + VI
                   return ['en', 'vi'].includes(code);
                 })

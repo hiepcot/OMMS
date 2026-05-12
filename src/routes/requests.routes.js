@@ -150,26 +150,42 @@ router.post('/', async (req, res, next) => {
 
     // Determine department from logged-in user
     const deptId = req.user?.department_id || null;
+    const reqType = type || 'New Equipment';
+
+    // ITIL Best Practice: Repair and Replace bypass Dept Approval and go straight to IT
+    const isDirectToIT = ['Repair', 'Replace'].includes(reqType);
+    const initialStage = isDirectToIT ? 'forwarded_it' : 'pending_approval';
+    const initialStatus = isDirectToIT ? 'In Progress' : 'New';
 
     const [request] = await db('requests').insert({
       requested_by:  req.user?.id,
       factory_id:    req.factoryId,
       asset_id,
-      type:          type     || 'New Equipment',
+      type:          reqType,
       priority:      priority || 'Medium',
       title,
       description,
       department_id: deptId,
       cc_emails:     cc_emails ? JSON.stringify(cc_emails) : null,
-      current_stage: 'pending_approval',
-      status:        'New',
+      current_stage: initialStage,
+      status:        initialStatus,
+      forwarded_to:  isDirectToIT ? 'IT' : null,
     }).returning('*');
 
     // Record "submitted" workflow event
     await recordWorkflow(request.id, 'submitted', req.user, {
-      toStage: 'pending_approval',
+      toStage: initialStage,
       note: `Yêu cầu được tạo bởi ${req.user.name}`,
     });
+
+    if (isDirectToIT) {
+      await recordWorkflow(request.id, 'forwarded', req.user, {
+        fromStage: 'submitted',
+        toStage: 'forwarded_it',
+        forwardedTo: 'IT',
+        note: 'Hệ thống tự động chuyển yêu cầu sửa chữa/thay thế đến phòng IT (Bypass Dept Approval)',
+      });
+    }
 
     // Look up dept approver
     const approver = await findDeptApprover(deptId);
@@ -177,7 +193,7 @@ router.post('/', async (req, res, next) => {
     res.status(201).json({
       ...request,
       stage_label: STAGE_LABELS[request.current_stage],
-      routed_to: approver ? { name: approver.name, email: approver.email } : null,
+      routed_to: (!isDirectToIT && approver) ? { name: approver.name, email: approver.email } : null,
     });
   } catch (err) { next(err); }
 });

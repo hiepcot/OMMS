@@ -188,10 +188,16 @@ export default function Stock() {
           </div>
           <div style={{ display: 'flex', gap: 8 }}>
             {user?.role !== 'User' && (
-              <button className="btn btn-primary btn-sm" onClick={() => navigate('/assets/new')}>
-                <span className="material-symbols-outlined icon-sm">add</span>
-                {t.common?.create || 'New Item'}
-              </button>
+              <div style={{ display: 'flex', gap: 8 }}>
+                <button className="btn btn-secondary btn-sm" onClick={() => navigate('/import')}>
+                  <span className="material-symbols-outlined icon-sm">publish</span>
+                  {t.common?.import || 'Import'}
+                </button>
+                <button className="btn btn-primary btn-sm" onClick={() => navigate('/assets/new?type=consumable')}>
+                  <span className="material-symbols-outlined icon-sm">add</span>
+                  {t.common?.create || 'New Item'}
+                </button>
+              </div>
             )}
           </div>
         </div>

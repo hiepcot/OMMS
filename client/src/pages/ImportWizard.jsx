@@ -23,6 +23,7 @@ export default function ImportWizard() {
     'ip_address', 'ssid', 'mac_address', 'poe_ports', 'firmware',
     'imei', 'phone_number', 'nvr', 'channel', 'user', 'department',
     'status', 'location', 'start_year', 'using_yr', 'notes',
+    'item_type', 'unit', 'quantity_on_hand', 'min_stock', 'reorder_point',
   ]
 
   useEffect(() => {
@@ -52,7 +53,12 @@ export default function ImportWizard() {
       'location': ['vị trí', 'chỗ', 'địa điểm', 'location', 'khu vực', 'tầng', 'kho', 'phòng máy'],
       'start_year': ['bắt đầu', 'start', 'ngày mua', 'mua từ', 'purchase', 'nhập'],
       'using_yr': ['thâm niên', 'năm sử dụng', 'using yr', 'tuổi thọ', 'khấu hao'],
-      'notes': ['ghi chú', 'note', 'mô tả', 'description', 'chi tiết', 'thông tin thêm', 'remark']
+      'notes': ['ghi chú', 'note', 'mô tả', 'description', 'chi tiết', 'thông tin thêm', 'remark'],
+      'item_type': ['loại mặt hàng', 'item type', 'kiểu', 'chủng loại vật tư'],
+      'unit': ['đơn vị', 'unit', 'đv tính', 'uom'],
+      'quantity_on_hand': ['số lượng', 'tồn kho', 'quantity', 'on hand', 'qty'],
+      'min_stock': ['tồn tối thiểu', 'min stock', 'mức tối thiểu'],
+      'reorder_point': ['điểm đặt hàng', 'reorder point', 'ngưỡng đặt hàng']
     };
 
     headers.forEach(h => {

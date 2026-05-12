@@ -309,7 +309,7 @@ export default function Requests() {
                       <div className="form-group"><label className="form-label">{t('employee.itNotes')}</label><textarea id="ob-it-notes" className="form-textarea" rows={3} defaultValue={obSelected.it_notes} placeholder="..."/></div>
                       <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
                         <button className="btn btn-sm" style={{background:'rgba(96,165,250,0.1)',color:'#60a5fa',border:'1px solid rgba(96,165,250,0.2)'}} onClick={()=>handleObStatus(obSelected.id,'In Progress',document.getElementById('ob-it-notes').value)}>🔄 {t('employee.inProgress')}</button>
-                        <button className="btn btn-sm" style={{background:'rgba(78,222,163,0.15)',color:'#4edea3',border:'1px solid rgba(78,222,163,0.3)',fontWeight:600}} onClick={()=>openCompleteModal(obSelected)}>✅ {t('employee.cấpTk')}</button>
+                        <button className="btn btn-sm" style={{background:'rgba(78,222,163,0.15)',color:'#4edea3',border:'1px solid rgba(78,222,163,0.3)',fontWeight:600}} onClick={()=>openCompleteModal(obSelected)}>✅ {t('employee.provisionAccount')}</button>
                         <button className="btn btn-sm" style={{background:'rgba(248,113,113,0.1)',color:'#f87171',border:'1px solid rgba(248,113,113,0.2)'}} onClick={()=>handleObDelete(obSelected.id)}>🗑 {t('users.actions.delete') || 'Delete'}</button>
                       </div>
                     </div>
@@ -368,7 +368,7 @@ export default function Requests() {
                   <div className="modal-footer">
                     <button type="button" className="btn btn-secondary" onClick={()=>setObCompleteModal(null)}>{t('requests.cancel')}</button>
                     <button type="submit" className="btn btn-primary" disabled={completing}>
-                      {completing ? <><div className="spinner" style={{width:14,height:14,borderWidth:2}}/> {t('employee.submitting')}</> : `✅ ${t('employee.completed')}`}
+                      {completing ? <><div className="spinner" style={{width:14,height:14,borderWidth:2}}/> {t('common.loading')}</> : `✅ ${t('employee.provisionAccount')}`}
                     </button>
                   </div>
                 </form>
@@ -518,9 +518,17 @@ export default function Requests() {
                   <label className="form-label">{t('employee.managerEmail')} (CC)</label>
                   <input className="form-input" value={form.cc_emails} onChange={e=>setForm(f=>({...f,cc_emails:e.target.value}))} placeholder="email1@co.com, email2@co.com" />
                 </div>
-                <div style={{ padding:'10px 14px', borderRadius:8, background:'rgba(78,222,163,0.07)', border:'1px solid rgba(78,222,163,0.2)', fontSize:'0.82rem', color:'var(--text-muted)' }}>
-                  💡 Yêu cầu sẽ tự động gửi đến người phê duyệt của phòng ban <strong>{user?.department_name || 'của bạn'}</strong>.
-                </div>
+                {['Repair','Replace'].includes(form.type) ? (
+                  <div style={{ padding:'10px 14px', borderRadius:8, background:'rgba(96,165,250,0.07)', border:'1px solid rgba(96,165,250,0.25)', fontSize:'0.82rem', color:'#60a5fa', display:'flex', alignItems:'flex-start', gap:8 }}>
+                    <span className="material-symbols-outlined" style={{ fontSize:18, flexShrink:0, marginTop:1 }}>bolt</span>
+                    <span>Yêu cầu <strong>{form.type}</strong> sẽ được chuyển thẳng đến <strong>phòng IT</strong> để xử lý ngay — không cần chờ duyệt phòng ban.</span>
+                  </div>
+                ) : (
+                  <div style={{ padding:'10px 14px', borderRadius:8, background:'rgba(78,222,163,0.07)', border:'1px solid rgba(78,222,163,0.2)', fontSize:'0.82rem', color:'var(--text-muted)', display:'flex', alignItems:'flex-start', gap:8 }}>
+                    <span className="material-symbols-outlined" style={{ fontSize:18, flexShrink:0, marginTop:1 }}>info</span>
+                    <span>Yêu cầu sẽ gửi đến Trưởng phòng <strong>{user?.department_name || 'của bạn'}</strong> để phê duyệt trước khi chuyển IT.</span>
+                  </div>
+                )}
               </div>
               <div className="modal-footer">
                 <button type="button" className="btn btn-secondary" onClick={() => setShowForm(false)}>{t('common.cancel')}</button>
@@ -541,7 +549,7 @@ export default function Requests() {
               <div>
                 <div className="modal-title">{selected.title}</div>
                 <span style={{ fontSize:'0.75rem', padding:'3px 10px', borderRadius:999, background:`${STAGE_COLOR[selected.current_stage] || '#6b7280'}18`, color:STAGE_COLOR[selected.current_stage] || '#6b7280' }}>
-                  {STAGE_LABEL[selected.current_stage] || selected.current_stage}
+                  {STAGE_LABEL(t)[selected.current_stage] || selected.current_stage}
                 </span>
               </div>
               <button className="modal-close" onClick={() => setSelected(null)}>
@@ -551,12 +559,12 @@ export default function Requests() {
             <div className="modal-body">
               {/* Info grid */}
               <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:12, marginBottom:20, padding:'12px 16px', background:'var(--surface-2)', borderRadius:10 }}>
-                <div><div style={{ fontSize:'0.72rem', color:'var(--text-muted)', marginBottom:2 }}>Loại</div><div style={{ fontSize:'0.875rem', fontWeight:500 }}>{selected.type}</div></div>
-                <div><div style={{ fontSize:'0.72rem', color:'var(--text-muted)', marginBottom:2 }}>Ưu tiên</div><div style={{ fontSize:'0.875rem', fontWeight:500, color:PRIORITY_COLOR[selected.priority] }}>{selected.priority}</div></div>
-                <div><div style={{ fontSize:'0.72rem', color:'var(--text-muted)', marginBottom:2 }}>Người tạo</div><div style={{ fontSize:'0.875rem' }}>{selected.requested_by_name}</div></div>
-                <div><div style={{ fontSize:'0.72rem', color:'var(--text-muted)', marginBottom:2 }}>Phòng ban</div><div style={{ fontSize:'0.875rem' }}>{selected.department_name || '—'}</div></div>
-                {selected.description && <div style={{ gridColumn:'1/-1' }}><div style={{ fontSize:'0.72rem', color:'var(--text-muted)', marginBottom:2 }}>Mô tả</div><div style={{ fontSize:'0.875rem' }}>{selected.description}</div></div>}
-                {selected.rejection_reason && <div style={{ gridColumn:'1/-1', padding:'8px 12px', borderRadius:6, background:'rgba(248,113,113,0.08)', color:'#f87171', fontSize:'0.82rem' }}>❌ Lý do từ chối: {selected.rejection_reason}</div>}
+                <div><div style={{ fontSize:'0.72rem', color:'var(--text-muted)', marginBottom:2 }}>{t('requests.type')}</div><div style={{ fontSize:'0.875rem', fontWeight:500 }}>{selected.type}</div></div>
+                <div><div style={{ fontSize:'0.72rem', color:'var(--text-muted)', marginBottom:2 }}>{t('requests.priority')}</div><div style={{ fontSize:'0.875rem', fontWeight:500, color:PRIORITY_COLOR[selected.priority] }}>{selected.priority}</div></div>
+                <div><div style={{ fontSize:'0.72rem', color:'var(--text-muted)', marginBottom:2 }}>{t('employee.createdBy')}</div><div style={{ fontSize:'0.875rem' }}>{selected.requested_by_name}</div></div>
+                <div><div style={{ fontSize:'0.72rem', color:'var(--text-muted)', marginBottom:2 }}>{t('employee.department')}</div><div style={{ fontSize:'0.875rem' }}>{selected.department_name || '—'}</div></div>
+                {selected.description && <div style={{ gridColumn:'1/-1' }}><div style={{ fontSize:'0.72rem', color:'var(--text-muted)', marginBottom:2 }}>{t('requests.description')}</div><div style={{ fontSize:'0.875rem' }}>{selected.description}</div></div>}
+                {selected.rejection_reason && <div style={{ gridColumn:'1/-1', padding:'8px 12px', borderRadius:6, background:'rgba(248,113,113,0.08)', color:'#f87171', fontSize:'0.82rem' }}>❌ {t('requests.rejectReason')}: {selected.rejection_reason}</div>}
               </div>
 
               {/* Timeline */}
@@ -677,7 +685,7 @@ export default function Requests() {
                     <div style={{fontSize:'0.82rem',color:'var(--on-surface-variant)'}}>
                       {req.offboard_email && <div style={{marginBottom:4}}>📧 <span className="mono">{req.offboard_email}</span></div>}
                       {req.department_name && <div style={{marginBottom:4}}>🏢 {req.department_name}</div>}
-                      {req.last_work_date && <div style={{marginBottom:4}}>📅 Ngày nghỉ: <strong>{new Date(req.last_work_date).toLocaleDateString('vi-VN')}</strong></div>}
+                      {req.last_work_date && <div style={{marginBottom:4}}>📅 {t('employee.lastWorkDate')}: <strong>{new Date(req.last_work_date).toLocaleDateString(t('common.locale')||'en-US')}</strong></div>}
                       {req.offboard_reason && <div style={{fontSize:'0.78rem',fontStyle:'italic',color:'var(--text-muted)'}}>"{req.offboard_reason}"</div>}
                     </div>
                     <div style={{fontSize:'0.72rem',color:'var(--outline)',display:'flex',justifyContent:'space-between',marginTop:'auto',paddingTop:12,borderTop:'1px dashed var(--border)'}}>

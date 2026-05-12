@@ -38,11 +38,11 @@ router.get('/stats', async (req, res, next) => {
 router.get('/distribution', async (req, res, next) => {
   try {
     let query = factoryScope(db('assets'), req, 'assets')
-      .select('departments.name as department')
+      .select('departments.name as department', 'departments.id as department_id')
       .count('assets.id as count')
       .leftJoin('departments', 'assets.department_id', 'departments.id')
       .whereNull('assets.deleted_at')
-      .groupBy('departments.name')
+      .groupBy('departments.name', 'departments.id')
       .orderBy('count', 'desc');
 
     query = applyRbacFilter(query, req.user);
@@ -50,6 +50,7 @@ router.get('/distribution', async (req, res, next) => {
 
     const total = data.reduce((sum, d) => sum + parseInt(d.count), 0);
     const distribution = data.map((d) => ({
+      department_id: d.department_id || null,
       department: d.department || 'Unassigned',
       count: parseInt(d.count),
       percentage: total > 0 ? ((parseInt(d.count) / total) * 100).toFixed(0) : 0,
@@ -143,12 +144,12 @@ router.get('/recent-allocations', async (req, res, next) => {
 router.get('/category-stats', async (req, res, next) => {
   try {
     const stats = await factoryScope(db('assets'), req, 'assets')
-      .select('asset_categories.name as category', 'asset_categories.icon')
+      .select('asset_categories.name as category', 'asset_categories.id as category_id', 'asset_categories.icon')
       .count('assets.id as count')
       .sum('assets.purchase_cost as total_value')
       .join('asset_categories', 'assets.category_id', 'asset_categories.id')
       .whereNull('assets.deleted_at')
-      .groupBy('asset_categories.name', 'asset_categories.icon')
+      .groupBy('asset_categories.name', 'asset_categories.id', 'asset_categories.icon')
       .orderBy('count', 'desc');
 
     res.json(stats);

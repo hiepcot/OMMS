@@ -166,8 +166,10 @@ Dashboard là trang tổng quan, hiển thị:
 
 ### 6.2. Biểu đồ thống kê
 
-- **Asset Distribution** — Biểu đồ phân bố tài sản theo trạng thái
-- **Assets by Category** — Biểu đồ tài sản theo danh mục (Laptop, Desktop, Server...)
+- **Phân bổ theo Phòng ban** — Biểu đồ thể hiện số lượng thiết bị theo từng phòng ban.
+- **Tài sản theo Danh mục** — Biểu đồ tài sản theo danh mục (Laptop, Desktop, Server...).
+
+> **💡 Mẹo:** Bạn có thể nhấn (click) trực tiếp vào các thẻ thống kê (Tổng số tài sản, Số lượng cần thay thế...) hoặc các phần của biểu đồ để xem ngay danh sách chi tiết các tài sản tương ứng trong trang **Assets**.
 
 ### 6.3. AI Predictive Alerts
 

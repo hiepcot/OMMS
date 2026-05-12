@@ -95,12 +95,47 @@ router.put('/:id/reset-password', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// DELETE /api/users/:id — SOFT DELETE
+// DELETE /api/users/:id — SOFT DELETE & OFFBOARDING
 router.delete('/:id', async (req, res, next) => {
+  const trx = await db.transaction();
   try {
-    await factoryScope(db('users'), req).where({ id: req.params.id }).update({ deleted_at: new Date(), status: 'Inactive' });
-    res.json({ message: 'User soft-deleted' });
-  } catch (err) { next(err); }
+    const userId = req.params.id;
+    
+    // 1. Get all assigned assets
+    const assets = await factoryScope(db('assets').transacting(trx), req)
+      .where({ assigned_user_id: userId })
+      .whereNull('deleted_at');
+    
+    // 2. Unassign and move to In Storage
+    if (assets.length > 0) {
+      await factoryScope(db('assets').transacting(trx), req)
+        .where({ assigned_user_id: userId })
+        .update({ assigned_user_id: null, current_status: 'In Storage' });
+
+      // Create audit logs for each asset
+      const auditLogs = assets.map(a => ({
+        user_id: req.user.id,
+        action: 'CHECKIN',
+        entity_type: 'asset',
+        entity_id: a.id,
+        old_values: JSON.stringify({ assigned_user_id: userId, current_status: a.current_status }),
+        new_values: JSON.stringify({ assigned_user_id: null, current_status: 'In Storage' }),
+        factory_id: req.factoryId
+      }));
+      await db('audit_logs').transacting(trx).insert(auditLogs);
+    }
+
+    // 3. Update user to Inactive and set deleted_at
+    await factoryScope(db('users').transacting(trx), req)
+      .where({ id: userId })
+      .update({ deleted_at: new Date(), status: 'Inactive' });
+
+    await trx.commit();
+    res.json({ message: 'User offboarded successfully', assets_recovered: assets.length });
+  } catch (err) { 
+    await trx.rollback();
+    next(err); 
+  }
 });
 
 module.exports = router;

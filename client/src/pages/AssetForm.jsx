@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useToast } from '../context/ToastContext'
 import { useI18n } from '../i18n'
 import api from '../api'
@@ -22,6 +22,8 @@ export default function AssetForm() {
   const { id } = useParams()
   const isEdit = Boolean(id)
   const { showToast } = useToast()
+  const [searchParams] = useSearchParams()
+  const defaultType = searchParams.get('type') || 'asset'
   const { t } = useI18n()
 
   const [categories, setCategories] = useState([])
@@ -36,7 +38,7 @@ export default function AssetForm() {
     location_id: '', current_status: 'Active', purchase_cost: '',
     start_using_date: '', warranty_expires: '', notes: '', details: {},
     useful_life_years: 5, salvage_value: 0,
-    item_type: 'asset', unit: 'PCS',
+    item_type: defaultType, unit: 'PCS',
     quantity_on_hand: 0, min_stock: '', max_stock: '', reorder_point: '',
   })
 
@@ -142,7 +144,9 @@ export default function AssetForm() {
       <div className="page-header">
         <div className="page-header-actions">
           <div>
-            <h1>{isEdit ? t.asset.edit : t.asset.new}</h1>
+            <h1>
+              {isEdit ? t.asset.edit : (form.item_type === 'asset' ? t.asset.new : t.warehouse?.receive || 'New Stock Item')}
+            </h1>
             <p>
               {isEdit
                 ? 'Update asset information and technical specifications.'

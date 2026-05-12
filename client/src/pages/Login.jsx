@@ -125,7 +125,7 @@ export default function Login() {
             }}
           >
             <span style={{ marginRight: 6 }}>🔑</span>
-            {t.auth?.localLogin || 'Local Account'}
+            {t('auth.localLogin')}
           </button>
           <button
             type="button"
@@ -140,7 +140,7 @@ export default function Login() {
             }}
           >
             <span style={{ marginRight: 6 }}>🏢</span>
-            {t.auth?.domainLogin || 'Domain / AD'}
+            {t('auth.domainLogin')}
           </button>
         </div>
 
@@ -149,8 +149,8 @@ export default function Login() {
 
           <p style={{ color: 'var(--on-surface-variant)', fontSize: '0.875rem', textAlign: 'center', marginBottom: 20 }}>
             {showDomain
-              ? 'Đăng nhập bằng tài khoản Windows / Active Directory'
-              : t.auth.subtitle}
+              ? t('auth.adLoginDesc')
+              : t('auth.subtitle')}
           </p>
 
           {/* ── Local login form ── */}
@@ -165,7 +165,7 @@ export default function Login() {
               )}
               <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
                 <div className="form-group">
-                  <label className="form-label">{t.auth.email}</label>
+                  <label className="form-label">{t('auth.email')}</label>
                   <input
                     type="email" required className="form-input"
                     value={email} onChange={e => setEmail(e.target.value)}
@@ -173,7 +173,7 @@ export default function Login() {
                   />
                 </div>
                 <div className="form-group">
-                  <label className="form-label">{t.auth.password}</label>
+                  <label className="form-label">{t('auth.password')}</label>
                   <input
                     type="password" required className="form-input"
                     value={password} onChange={e => setPassword(e.target.value)}
@@ -187,14 +187,14 @@ export default function Login() {
                 >
                   {loading
                     ? <div className="spinner" style={{ width: 20, height: 20, borderWidth: 2 }} />
-                    : `🚀 ${t.auth.loginBtn}`}
+                    : `🚀 ${t('auth.loginBtn')}`}
                 </button>
               </form>
 
               {/* Quick Demo Login */}
               <div style={{ marginTop: 28, borderTop: '1px solid var(--outline-variant)', paddingTop: 20 }}>
                 <p style={{ fontSize: '0.6875rem', color: 'var(--on-surface-variant)', textAlign: 'center', marginBottom: 12, textTransform: 'uppercase', letterSpacing: '0.05em' }}>
-                  Demo — {t.auth.loginAs}
+                  Demo — {t('auth.loginAs')}
                 </p>
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8 }}>
                   {demoAccounts.map(acct => (

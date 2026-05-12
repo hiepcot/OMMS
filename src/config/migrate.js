@@ -24,6 +24,17 @@ const MIGRATION_FILES = [
   '007_ldap_auth.sql',
   '008_multi_factory.sql',
   '009_update_roles.sql',
+  '010_request_workflow.sql',
+  '011_documents_and_employees.sql',
+  '012_maintenance.sql',
+  '013_fix_department_approver.sql',
+  '014_maintenance_upgrade.sql',
+  '015_combined_fix.sql',
+  '016_onboarding_completion.sql',
+  '017_staff_roster.sql',
+  '018_offboarding.sql',
+  '019_budget_forecast.sql',
+  '020_enterprise_schema_fix.sql',
 ];
 
 async function runMigration(filename) {

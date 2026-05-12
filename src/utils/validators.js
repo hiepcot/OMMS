@@ -71,6 +71,14 @@ function validateAssetRow(row, categoryType) {
       break;
   }
 
+  // Common Warehouse validations
+  if (row.quantity_on_hand || row.quantity || row.QTY) {
+    if (!isNumeric(row.quantity_on_hand || row.quantity || row.QTY)) errors.push('Quantity must be a number');
+  }
+  if (row.min_stock || row.MIN) {
+    if (!isNumeric(row.min_stock || row.MIN)) errors.push('Min Stock must be a number');
+  }
+
   return errors;
 }
 

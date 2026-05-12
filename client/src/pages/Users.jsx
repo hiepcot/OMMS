@@ -28,6 +28,11 @@ export default function Users() {
   const [activeSearch, setActiveSearch] = useState('');
   const [activeDept, setActiveDept] = useState('');
 
+  // ── Offboarding State
+  const [offboardingUser, setOffboardingUser] = useState(null);
+  const [offboardAssets, setOffboardAssets] = useState([]);
+  const [offboardLoading, setOffboardLoading] = useState(false);
+
   const AVAILABLE_ROLES = currentUser?.role === 'SuperAdmin' ? ALL_ROLES : ALL_ROLES.filter(r => r !== 'SuperAdmin');
 
   useEffect(() => {
@@ -91,10 +96,32 @@ export default function Users() {
       setShowModal(false); loadUsers();
     } catch (err) { showToast(t.common?.error + ': ' + err.message, 'error'); }
   }
-  async function handleDelete(u) {
-    if (!confirm(`Vô hiệu hóa tài khoản ${u.name}?`)) return;
-    try { await api.deleteUser(u.id); showToast(`Đã vô hiệu hóa ${u.name}`, 'success'); loadUsers(); if (activeTab==='active') loadActiveUsers(); }
-    catch (err) { showToast(t.common?.error + ': ' + err.message, 'error'); }
+  async function openOffboard(u) {
+    setOffboardingUser(u);
+    setOffboardLoading(true);
+    try {
+      const res = await api.getAssets({ assigned_user_id: u.id, limit: 100 });
+      setOffboardAssets(res.data || []);
+    } catch (err) {
+      showToast('Lỗi tải danh sách tài sản: ' + err.message, 'error');
+    } finally {
+      setOffboardLoading(false);
+    }
+  }
+
+  async function confirmOffboard() {
+    try {
+      setOffboardLoading(true);
+      await api.deleteUser(offboardingUser.id);
+      showToast(`Đã hoàn tất Offboarding cho ${offboardingUser.name}`, 'success');
+      setOffboardingUser(null);
+      loadUsers();
+      if (activeTab === 'active') loadActiveUsers();
+    } catch (err) {
+      showToast(t.common?.error + ': ' + err.message, 'error');
+    } finally {
+      setOffboardLoading(false);
+    }
   }
   async function handleResetPassword(u) {
     if (!confirm(`Reset mật khẩu về "changeme" cho ${u.name}?`)) return;
@@ -193,7 +220,7 @@ export default function Users() {
                           <button className="btn btn-ghost btn-sm" onClick={() => openEdit(u)} title="Chỉnh sửa"><span className="material-symbols-outlined" style={{ fontSize: 18 }}>edit</span></button>
                           <button className="btn btn-ghost btn-sm" onClick={() => handleResetPassword(u)} title="Reset password"><span className="material-symbols-outlined" style={{ fontSize: 18 }}>lock_reset</span></button>
                           {u.id !== currentUser?.id && (
-                            <button className="btn btn-ghost btn-sm" onClick={() => handleDelete(u)} title="Vô hiệu hóa" style={{ color: 'var(--tertiary)' }}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>person_off</span></button>
+                            <button className="btn btn-ghost btn-sm" onClick={() => openOffboard(u)} title="Offboard (Vô hiệu hóa & Thu hồi)" style={{ color: 'var(--tertiary)' }}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>person_off</span></button>
                           )}
                         </td>
                       </tr>
@@ -310,7 +337,7 @@ export default function Users() {
                         <button className="btn btn-ghost btn-sm" onClick={()=>openEdit(u)} title="Chỉnh sửa"><span className="material-symbols-outlined" style={{fontSize:18}}>edit</span></button>
                         <button className="btn btn-ghost btn-sm" onClick={()=>handleResetPassword(u)} title="Reset mật khẩu"><span className="material-symbols-outlined" style={{fontSize:18}}>lock_reset</span></button>
                         {u.id !== currentUser?.id && (
-                          <button className="btn btn-ghost btn-sm" onClick={()=>handleDelete(u)} title="Offboard (vô hiệu hóa)" style={{color:'var(--tertiary)'}}>
+                          <button className="btn btn-ghost btn-sm" onClick={()=>openOffboard(u)} title="Offboard (Vô hiệu hóa & Thu hồi)" style={{color:'var(--tertiary)'}}>
                             <span className="material-symbols-outlined" style={{fontSize:18}}>person_off</span>
                           </button>
                         )}
@@ -385,6 +412,78 @@ export default function Users() {
                 <button type="submit" className="btn btn-primary">{editingUser ? 'Cập nhật' : 'Tạo'}</button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+      {/* ═══ OFFBOARDING MODAL ═══ */}
+      {offboardingUser && (
+        <div className="modal-overlay" onClick={() => !offboardLoading && setOffboardingUser(null)}>
+          <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: 600 }}>
+            <div className="modal-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <span className="material-symbols-outlined" style={{ color: 'var(--error)' }}>person_off</span>
+                <h3>Offboarding: {offboardingUser.name}</h3>
+              </div>
+              <button className="btn btn-ghost" onClick={() => setOffboardingUser(null)} disabled={offboardLoading}>
+                <span className="material-symbols-outlined">close</span>
+              </button>
+            </div>
+            
+            <div className="modal-body" style={{ padding: '24px' }}>
+              <div style={{ marginBottom: 16, padding: 16, background: 'rgba(248,113,113,0.08)', borderRadius: 8, border: '1px solid rgba(248,113,113,0.2)' }}>
+                <div style={{ display: 'flex', gap: 8, color: 'var(--error)' }}>
+                  <span className="material-symbols-outlined">warning</span>
+                  <strong>Lưu ý quan trọng</strong>
+                </div>
+                <div style={{ marginTop: 8, fontSize: '0.875rem', color: 'var(--on-surface-variant)' }}>
+                  Hành động này sẽ thu hồi toàn bộ tài sản và License của nhân viên. Cụ thể:
+                  <ul style={{ paddingLeft: 20, marginTop: 8, lineHeight: 1.6 }}>
+                    <li>Thu hồi <strong>{offboardAssets.length}</strong> thiết bị về kho IT (trạng thái: In Storage).</li>
+                    {offboardingUser.email && (
+                      <li>Hủy 1 License MS Office 365 (thu hồi email {offboardingUser.email}).</li>
+                    )}
+                    <li>Vô hiệu hóa tài khoản đăng nhập của nhân viên này trên toàn hệ thống.</li>
+                  </ul>
+                </div>
+              </div>
+
+              <h4 style={{ marginBottom: 8, fontSize: '0.9375rem' }}>Danh sách thiết bị sẽ thu hồi</h4>
+              {offboardLoading ? <div className="spinner-sm" style={{ margin: '20px auto' }} /> : (
+                offboardAssets.length > 0 ? (
+                  <div style={{ maxHeight: 200, overflowY: 'auto', border: '1px solid var(--surface-container-highest)', borderRadius: 8 }}>
+                    <table className="data-table">
+                      <thead>
+                        <tr>
+                          <th>Thiết bị</th>
+                          <th>Tag</th>
+                          <th>Danh mục</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {offboardAssets.map(a => (
+                          <tr key={a.id}>
+                            <td style={{ fontWeight: 500 }}>{a.name}</td>
+                            <td className="mono" style={{ fontSize: '0.8125rem' }}>{a.asset_tag}</td>
+                            <td style={{ fontSize: '0.8125rem', color: 'var(--on-surface-variant)' }}>{a.category_name}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <div style={{ padding: 20, textAlign: 'center', background: 'var(--surface-container)', borderRadius: 8, fontSize: '0.875rem', color: 'var(--on-surface-variant)' }}>
+                    Nhân viên này hiện không giữ thiết bị nào.
+                  </div>
+                )
+              )}
+
+              <div style={{ marginTop: 24, display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
+                <button className="btn btn-secondary" onClick={() => setOffboardingUser(null)} disabled={offboardLoading}>Hủy bỏ</button>
+                <button className="btn btn-primary" style={{ background: 'var(--error)', borderColor: 'var(--error)' }} onClick={confirmOffboard} disabled={offboardLoading}>
+                  {offboardLoading ? <div className="spinner-sm" /> : <><span className="material-symbols-outlined icon-sm">person_off</span> Xác nhận Offboard</>}
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}

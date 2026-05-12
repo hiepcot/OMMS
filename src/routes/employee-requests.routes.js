@@ -125,7 +125,6 @@ router.put('/:id', authorize('SuperAdmin','Admin'), async (req, res, next) => {
         factory_id: req.factoryId,
         purchase_date: `${yr}-01-01`, warranty_expires: `${yr}-12-31`,
         notes: `Tự động tạo từ Onboarding #${req.params.id}`,
-        created_by: req.user.id,
       }).returning('*');
       updates.o365_license_id = licAsset.id;
 
