@@ -5,10 +5,10 @@ import api from '../api';
 import { useI18n } from '../i18n';
 
 const TABS = [
-  { key: 'categories', label: 'Danh mục', icon: 'category' },
-  { key: 'locations', label: 'Vị trí', icon: 'location_on' },
-  { key: 'departments', label: 'Phòng ban', icon: 'business' },
-  { key: 'email', label: 'Email & Thông báo', icon: 'email' },
+  { key: 'categories', label: 'Categories', icon: 'category' },
+  { key: 'locations', label: 'Locations', icon: 'location_on' },
+  { key: 'departments', label: 'Departments', icon: 'business' },
+  { key: 'email', label: 'Email & Alerts', icon: 'email' },
 ];
 
 export default function Settings() {
@@ -18,12 +18,12 @@ export default function Settings() {
   const isSuperAdmin = user?.role === 'SuperAdmin';
 
   const TABS = [
-    { key: 'categories',  label: t.settings?.categories  || 'Categories',       icon: 'category' },
-    { key: 'locations',   label: t.settings?.locations   || 'Locations',         icon: 'location_on' },
-    { key: 'departments', label: t.settings?.departments || 'Departments',       icon: 'business' },
-    { key: 'email',       label: t.settings?.email       || 'Email & Alerts',    icon: 'email' },
-    { key: 'ldap',        label: 'LDAP / Active Directory',                       icon: 'domain' },
-    { key: 'system',      label: 'System & Database',                             icon: 'dns' },
+    { key: 'categories',  label: t('settings.categories'),       icon: 'category' },
+    { key: 'locations',   label: t('settings.locations'),        icon: 'location_on' },
+    { key: 'departments', label: t('settings.departments'),      icon: 'business' },
+    { key: 'email',       label: t('settings.email'),            icon: 'email' },
+    { key: 'ldap',        label: t('settings.ldap'),             icon: 'domain' },
+    { key: 'system',      label: t('settings.system'),           icon: 'dns' },
   ];
 
   const [activeTab, setActiveTab] = useState('categories');
@@ -49,7 +49,7 @@ export default function Settings() {
         setFactories(Array.isArray(facs) ? facs : facs.data || []);
       }
     } catch (err) {
-      showToast('Lỗi tải dữ liệu: ' + err.message, 'error');
+      showToast(t('settings.loadError') + ': ' + err.message, 'error');
     } finally { setLoading(false); }
   }, [activeTab, isSuperAdmin, factories.length]);
 
@@ -68,10 +68,10 @@ export default function Settings() {
     try {
       if (editingItem) {
         await api.updateSetting(activeTab, editingItem.id, form);
-        showToast(t.settings?.updateSuccess || 'Updated successfully', 'success');
+        showToast(`✅ ${t('settings.updateSuccess')}`, 'success');
       } else {
         await api.createSetting(activeTab, form);
-        showToast(t.settings?.createSuccess || 'Created successfully', 'success');
+        showToast(`✅ ${t('settings.createSuccess')}`, 'success');
       }
       setShowModal(false);
       loadItems();
@@ -79,10 +79,10 @@ export default function Settings() {
   }
 
   async function handleDelete(item) {
-    if (!confirm(`${t.settings?.confirmDelete || 'Confirm delete'} "${item.name}"?`)) return;
+    if (!confirm(`${t('settings.confirmDelete')} "${item.name}"?`)) return;
     try {
       await api.deleteSetting(activeTab, item.id);
-      showToast(`${t.settings?.deleteSuccess || 'Deleted'} "${item.name}"`, 'success');
+      showToast(`✅ ${t('settings.deleteSuccess')}: "${item.name}"`, 'success');
       loadItems();
     } catch (err) { showToast(t.common?.error + ': ' + err.message, 'error'); }
   }
@@ -91,16 +91,16 @@ export default function Settings() {
     if (activeTab === 'categories') return (
       <>
         <div className="form-group">
-          <label className="form-label">{t.settings?.catName || 'Category Name'}</label>
+          <label className="form-label">{t('settings.catName')}</label>
           <input className="form-input" required value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="e.g. Laptop, Server..." />
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
           <div className="form-group">
-            <label className="form-label">{t.settings?.icon || 'Icon'}</label>
+            <label className="form-label">{t('settings.icon')}</label>
             <input className="form-input" value={form.icon || ''} onChange={e => setForm({ ...form, icon: e.target.value })} placeholder="laptop_mac" />
           </div>
           <div className="form-group">
-            <label className="form-label">{t.settings?.defaultEol || 'Default EOL (years)'}</label>
+            <label className="form-label">{t('settings.defaultEol')}</label>
             <input className="form-input" type="number" min="1" max="20" value={form.default_eol_years || 5} onChange={e => setForm({ ...form, default_eol_years: parseInt(e.target.value) })} />
           </div>
         </div>
@@ -109,16 +109,16 @@ export default function Settings() {
     if (activeTab === 'locations') return (
       <>
         <div className="form-group">
-          <label className="form-label">{t.settings?.locName || 'Location Name'}</label>
+          <label className="form-label">{t('settings.locName')}</label>
           <input className="form-input" required value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="e.g. Floor 3 - Room 301" />
         </div>
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
           <div className="form-group">
-            <label className="form-label">{t.settings?.building || 'Building'}</label>
+            <label className="form-label">{t('settings.building')}</label>
             <input className="form-input" value={form.building || ''} onChange={e => setForm({ ...form, building: e.target.value })} />
           </div>
           <div className="form-group">
-            <label className="form-label">{t.settings?.floor || 'Floor'}</label>
+            <label className="form-label">{t('settings.floor')}</label>
             <input className="form-input" value={form.floor || ''} onChange={e => setForm({ ...form, floor: e.target.value })} />
           </div>
         </div>
@@ -126,7 +126,7 @@ export default function Settings() {
           <div className="form-group">
             <label className="form-label">Factory</label>
             <select className="form-select" required value={form.factory_id || ''} onChange={e => setForm({ ...form, factory_id: e.target.value })}>
-              <option value="">— Select Factory —</option>
+              <option value="">{t('settings.selectFactory')}</option>
               {factories.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
             </select>
           </div>
@@ -136,14 +136,14 @@ export default function Settings() {
     return (
       <>
         <div className="form-group">
-          <label className="form-label">{t.settings?.deptName || 'Department Name'}</label>
-          <input className="form-input" required value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="VD: IT Department" />
+          <label className="form-label">{t('settings.deptName')}</label>
+          <input className="form-input" required value={form.name || ''} onChange={e => setForm({ ...form, name: e.target.value })} placeholder="e.g. IT Department" />
         </div>
         {isSuperAdmin && (
           <div className="form-group">
             <label className="form-label">Factory</label>
             <select className="form-select" required value={form.factory_id || ''} onChange={e => setForm({ ...form, factory_id: e.target.value })}>
-              <option value="">— Select Factory —</option>
+              <option value="">{t('settings.selectFactory')}</option>
               {factories.map(f => <option key={f.id} value={f.id}>{f.name}</option>)}
             </select>
           </div>
@@ -157,12 +157,12 @@ export default function Settings() {
       <div className="page-header">
         <div className="page-header-actions">
           <div>
-            <h1>{t.settings?.title || 'System Settings'}</h1>
-            <p>{t.settings?.subtitle || 'Manage categories, locations, departments and email configurations'}</p>
+            <h1>{t('settings.title')}</h1>
+            <p>{t('settings.subtitle')}</p>
           </div>
           {activeTab !== 'email' && activeTab !== 'ldap' && activeTab !== 'system' && (
             <button className="btn btn-primary" onClick={openCreate}>
-              <span className="material-symbols-outlined">add</span> {t.settings?.add || 'Add New'}
+              <span className="material-symbols-outlined">add</span> {t('settings.add')}
             </button>
           )}
         </div>
@@ -192,14 +192,14 @@ export default function Settings() {
           <table className="data-table">
             <thead>
               <tr>
-                <th>{t.settings?.name || 'Name'}</th>
-                {activeTab === 'categories' && <th>{t.settings?.icon || 'Icon'}</th>}
-                {activeTab === 'categories' && <th>{t.settings?.defaultEol || 'EOL'}</th>}
-                {activeTab === 'locations' && <th>{t.settings?.building || 'Building'}</th>}
-                {activeTab === 'locations' && <th>{t.settings?.floor || 'Floor'}</th>}
-                {activeTab === 'departments' && <th>{t.settings?.approver || 'Approver'}</th>}
+                <th>{t('settings.name')}</th>
+                {activeTab === 'categories' && <th>{t('settings.icon')}</th>}
+                {activeTab === 'categories' && <th>{t('settings.defaultEol')}</th>}
+                {activeTab === 'locations' && <th>{t('settings.building')}</th>}
+                {activeTab === 'locations' && <th>{t('settings.floor')}</th>}
+                {activeTab === 'departments' && <th>{t('settings.approver')}</th>}
                 {isSuperAdmin && activeTab !== 'categories' && activeTab !== 'departments' && <th>Factory</th>}
-                <th style={{ textAlign: 'right' }}>{t.common?.actions || 'Actions'}</th>
+                <th style={{ textAlign: 'right' }}>{t('common.actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -249,8 +249,8 @@ export default function Settings() {
             <form onSubmit={handleSubmit}>
               {renderForm()}
               <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 24 }}>
-                <button type="button" className="btn btn-secondary" onClick={() => setShowModal(false)}>{t.common?.cancel || 'Cancel'}</button>
-                <button type="submit" className="btn btn-primary">{editingItem ? (t.settings?.update || 'Update') : (t.settings?.create || 'Create')}</button>
+                <button type="button" className="btn btn-secondary" onClick={() => setShowModal(false)}>{t('common.cancel')}</button>
+                <button type="submit" className="btn btn-primary">{editingItem ? t('settings.update') : t('settings.create')}</button>
               </div>
             </form>
           </div>
@@ -297,7 +297,7 @@ function EmailManagementTab({ showToast, t }) {
     setSavingConfig(true);
     try {
       await api.updateEmailConfig(config);
-      showToast('✅ ' + (t.settings?.configSaved || 'Configuration saved'), 'success');
+      showToast('✅ ' + t('settings.configSaved'), 'success');
       loadConfig();
     } catch (err) {
       showToast(t.common?.error + ': ' + err.message, 'error');
@@ -305,13 +305,13 @@ function EmailManagementTab({ showToast, t }) {
   }
 
   async function handleTestEmail() {
-    if (!testEmail) return showToast(t.common?.error || 'Enter email', 'warning');
+    if (!testEmail) return showToast(t('settings.loadError'), 'warning');
     setTesting(true);
     try {
       const result = await api.testEmailConfig(testEmail);
-      showToast(result.consoleMode ? '⚠️ Console mode' : `✅ ${t.settings?.testSuccess || 'Test success'} ${testEmail}`, result.consoleMode ? 'warning' : 'success');
+      showToast(result.consoleMode ? '⚠️ Console mode' : `✅ ${t('settings.testSuccess')} ${testEmail}`, result.consoleMode ? 'warning' : 'success');
     } catch (err) {
-      showToast((t.settings?.testFailed || 'Test failed') + ': ' + err.message, 'error');
+      showToast(t('settings.testFailed') + ': ' + err.message, 'error');
     } finally { setTesting(false); }
   }
 
@@ -320,7 +320,7 @@ function EmailManagementTab({ showToast, t }) {
     setAddingRecipient(true);
     try {
       await api.addEmailRecipient(newRecipient);
-      showToast('✅ ' + (t.settings?.updateSuccess || 'Added'), 'success');
+      showToast('✅ ' + t('settings.updateSuccess'), 'success');
       setNewRecipient({ email: '', name: '', notify_eol: true });
       setShowAddForm(false);
       loadRecipients();
@@ -337,20 +337,20 @@ function EmailManagementTab({ showToast, t }) {
   }
 
   async function handleDeleteRecipient(r) {
-    if (!confirm(`${t.settings?.confirmDelete || 'Confirm'} "${r.email}"?`)) return;
+    if (!confirm(`${t('settings.confirmDelete')} "${r.email}"?`)) return;
     try {
       await api.deleteEmailRecipient(r.id);
-      showToast(t.settings?.deleteSuccess || 'Deleted', 'success');
+      showToast('✅ ' + t('settings.deleteSuccess'), 'success');
       loadRecipients();
     } catch (err) { showToast(t.common?.error + ': ' + err.message, 'error'); }
   }
 
   async function handleTriggerScan() {
-    if (!confirm('Run scan?')) return;
+    if (!confirm(`${t('settings.triggerScan')}?`)) return;
     setScanRunning(true);
     try {
       const r = await api.triggerEolScan();
-      showToast(`✅ ${t.settings?.triggerSuccess || 'Triggered'}: ${r.result?.count || 0}`, 'success');
+      showToast(`✅ ${t('settings.triggerSuccess')}: ${r.result?.count || 0}`, 'success');
     } catch (err) { showToast(t.common?.error + ': ' + err.message, 'error'); }
     finally { setScanRunning(false); }
   }
@@ -368,10 +368,10 @@ function EmailManagementTab({ showToast, t }) {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
           <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8, fontSize: '1rem' }}>
             <span className="material-symbols-outlined" style={{ fontSize: 20, color: 'var(--primary)' }}>dns</span>
-            {t.settings?.emailConfig || 'SMTP Configuration'}
+            {t('settings.emailConfig')}
           </h3>
           <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', margin: 0 }}>
-            <span style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>Enable Email</span>
+            <span style={{ fontSize: '0.875rem', color: 'var(--text-secondary)' }}>{t('settings.enableEmail')}</span>
             <div
               onClick={() => setConfig(c => ({ ...c, is_enabled: !c.is_enabled }))}
               style={{
@@ -423,7 +423,7 @@ function EmailManagementTab({ showToast, t }) {
 
           <div style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
             <button type="submit" className="btn btn-primary" disabled={savingConfig}>
-              {savingConfig ? <><div className="spinner" style={{ width: 14, height: 14, borderWidth: 2 }} /> {t.common?.save || 'Saving...'}</> : <><span className="material-symbols-outlined" style={{ fontSize: 16 }}>save</span> {t.settings?.saveConfig || 'Save'}</>}
+              {savingConfig ? <><div className="spinner" style={{ width: 14, height: 14, borderWidth: 2 }} /> {t('common.save')}</> : <><span className="material-symbols-outlined" style={{ fontSize: 16 }}>save</span> {t('settings.saveConfig')}</>}
             </button>
             <span style={{ color: 'var(--text-muted)', fontSize: '0.875rem' }}>Test:</span>
             <input
@@ -436,7 +436,7 @@ function EmailManagementTab({ showToast, t }) {
             />
             <button type="button" className="btn btn-secondary" onClick={handleTestEmail} disabled={testing || !testEmail}>
               {testing ? <div className="spinner" style={{ width: 14, height: 14, borderWidth: 2 }} /> : <span className="material-symbols-outlined" style={{ fontSize: 16 }}>send</span>}
-              {testing ? '...' : (t.settings?.testEmail || 'Send Test')}
+              {testing ? '...' : t('settings.testEmail')}
             </button>
           </div>
         </form>
@@ -453,14 +453,14 @@ function EmailManagementTab({ showToast, t }) {
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
           <h3 style={{ margin: 0, display: 'flex', alignItems: 'center', gap: 8, fontSize: '1rem' }}>
             <span className="material-symbols-outlined" style={{ fontSize: 20, color: 'var(--primary)' }}>group</span>
-            {t.settings?.recipients || 'Notification Recipients'}
+            {t('settings.recipients')}
             <span style={{ fontSize: '0.8rem', background: 'var(--surface-2)', color: 'var(--text-muted)', borderRadius: 20, padding: '2px 10px', marginLeft: 4 }}>
-              {recipients.filter(r => r.is_active).length} active
+              {recipients.filter(r => r.is_active).length} {t('settings.recipientActive')}
             </span>
           </h3>
           <button className="btn btn-primary btn-sm" onClick={() => setShowAddForm(!showAddForm)}>
             <span className="material-symbols-outlined" style={{ fontSize: 16 }}>{showAddForm ? 'close' : 'add'}</span>
-            {showAddForm ? (t.common?.close || 'Close') : (t.settings?.addRecipient || 'Add Recipient')}
+            {showAddForm ? t('common.close') : t('settings.addRecipient')}
           </button>
         </div>
 
@@ -473,15 +473,15 @@ function EmailManagementTab({ showToast, t }) {
                 <input className="form-input" required type="email" value={newRecipient.email} onChange={e => setNewRecipient(p => ({ ...p, email: e.target.value }))} placeholder="user@company.com" />
               </div>
               <div>
-                <label style={labelStyle}>{t.settings?.name || 'Name'}</label>
+                <label style={labelStyle}>{t('settings.name')}</label>
                 <input className="form-input" value={newRecipient.name} onChange={e => setNewRecipient(p => ({ ...p, name: e.target.value }))} placeholder="Nguyễn Văn A" />
               </div>
               <label style={{ display: 'flex', alignItems: 'center', gap: 6, paddingBottom: 10, cursor: 'pointer' }}>
                 <input type="checkbox" checked={newRecipient.notify_eol} onChange={e => setNewRecipient(p => ({ ...p, notify_eol: e.target.checked }))} />
-                <span style={{ fontSize: '0.8rem', whiteSpace: 'nowrap' }}>EOL Alert</span>
+                <span style={{ fontSize: '0.8rem', whiteSpace: 'nowrap' }}>{t('settings.notifyEol')}</span>
               </label>
               <button type="submit" className="btn btn-primary" disabled={addingRecipient} style={{ height: 38 }}>
-                {addingRecipient ? <div className="spinner" style={{ width: 14, height: 14, borderWidth: 2 }} /> : (t.settings?.add || 'Add')}
+                {addingRecipient ? <div className="spinner" style={{ width: 14, height: 14, borderWidth: 2 }} /> : t('settings.add')}
               </button>
             </div>
           </form>
@@ -519,7 +519,7 @@ function EmailManagementTab({ showToast, t }) {
                       onClick={() => handleToggleRecipient(r)}
                       style={{ fontSize: 12, padding: '2px 10px', color: r.is_active ? '#10b981' : 'var(--text-muted)' }}
                     >
-                      {r.is_active ? `● ${t.settings?.recipientActive || 'Active'}` : `○ ${t.settings?.recipientDisabled || 'Disabled'}`}
+                      {r.is_active ? `● ${t('settings.recipientActive')}` : `○ ${t('settings.recipientDisabled')}`}
                     </button>
                   </td>
                   <td style={{ textAlign: 'right' }}>
@@ -539,16 +539,16 @@ function EmailManagementTab({ showToast, t }) {
         <div>
           <h3 style={{ margin: '0 0 4px', fontSize: '1rem', display: 'flex', alignItems: 'center', gap: 8 }}>
             <span className="material-symbols-outlined" style={{ fontSize: 20, color: '#f59e0b' }}>warning</span>
-            {t.settings?.triggerScan || 'Run EOL Scan'}
+            {t('settings.triggerScan')}
           </h3>
           <p style={{ margin: 0, fontSize: '0.875rem', color: 'var(--text-muted)' }}>
-            {t.settings?.cronNote || 'Cron job runs automatically every day at 08:00.'}
+            {t('settings.cronNote')}
           </p>
         </div>
         <button className="btn btn-primary" onClick={handleTriggerScan} disabled={scanRunning} style={{ minWidth: 140, flexShrink: 0 }}>
           {scanRunning
-            ? <><div className="spinner" style={{ width: 14, height: 14, borderWidth: 2 }} /> {t.settings?.triggering || 'Running...'}</>
-            : <><span className="material-symbols-outlined" style={{ fontSize: 16 }}>play_circle</span> {t.common?.start || 'Start'}</>}
+            ? <><div className="spinner" style={{ width: 14, height: 14, borderWidth: 2 }} /> {t('settings.triggering')}</>
+            : <><span className="material-symbols-outlined" style={{ fontSize: 16 }}>play_circle</span> {t('settings.start')}</>}
         </button>
       </div>
     </div>
@@ -658,7 +658,7 @@ function LDAPConfigTab({ showToast }) {
     setSaving(true);
     try {
       await api.saveLdapConfig(config);
-      showToast('✅ LDAP configuration saved', 'success');
+      showToast('✅ ' + t('settings.configSaved'), 'success');
     } catch (err) {
       showToast('❌ ' + err.message, 'error');
     } finally { setSaving(false); }
@@ -670,7 +670,7 @@ function LDAPConfigTab({ showToast }) {
     try {
       const result = await api.testLdapConnection();
       setStatus(result);
-      showToast(result.connected ? '✅ LDAP connected successfully!' : `⚠️ ${result.reason}`, result.connected ? 'success' : 'warning');
+      showToast(result.connected ? `✅ ${t('settings.ldapConnected')}!` : `⚠️ ${result.reason}`, result.connected ? 'success' : 'warning');
     } catch (err) {
       setStatus({ connected: false, reason: err.message });
       showToast('❌ ' + err.message, 'error');
@@ -698,17 +698,17 @@ function LDAPConfigTab({ showToast }) {
           <div>
             <h3 style={{ margin: '0 0 4px', display: 'flex', alignItems: 'center', gap: 10, fontSize: '1rem' }}>
               <span className="material-symbols-outlined" style={{ color: 'var(--primary)', fontSize: 22 }}>domain</span>
-              Active Directory / LDAP Integration
+              {t('settings.ldapTitle')}
             </h3>
             <p style={{ margin: 0, fontSize: '0.85rem', color: 'var(--text-muted)' }}>
-              Đồng bộ tài khoản domain doanh nghiệp. Người dùng đăng nhập bằng username + mật khẩu Windows.
+              {t('settings.ldapSubtitle')}
             </p>
           </div>
 
           {/* Enable toggle */}
           <label style={{ display: 'flex', alignItems: 'center', gap: 10, cursor: 'pointer', flexShrink: 0 }}>
             <span style={{ fontSize: '0.875rem', fontWeight: 600, color: config.enabled ? 'var(--primary)' : 'var(--text-muted)' }}>
-              {config.enabled ? '● Enabled' : '○ Disabled'}
+              {config.enabled ? `● ${t('settings.recipientActive')}` : `○ ${t('settings.recipientDisabled')}`}
             </span>
             <div
               onClick={() => setConfig(c => ({ ...c, enabled: !c.enabled }))}
@@ -737,7 +737,7 @@ function LDAPConfigTab({ showToast }) {
             <span className="material-symbols-outlined" style={{ fontSize: 18 }}>
               {status.connected ? 'check_circle' : 'error'}
             </span>
-            {status.connected ? `Connected to ${status.url || config.url}` : `Connection failed: ${status.reason}`}
+            {status.connected ? `${t('settings.ldapConnected')} ${status.url || config.url}` : `${t('settings.ldapFailed')}: ${status.reason}`}
           </div>
         )}
       </div>
@@ -748,7 +748,7 @@ function LDAPConfigTab({ showToast }) {
         <div style={cardStyle}>
           <h4 style={{ margin: '0 0 16px', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: 8 }}>
             <span className="material-symbols-outlined" style={{ fontSize: 18, color: 'var(--primary)' }}>dns</span>
-            Kết nối LDAP Server
+            {t('settings.ldapConnSettings')}
           </h4>
 
           <div style={{ display: 'grid', gridTemplateColumns: '1fr auto', gap: 16, marginBottom: 16 }}>
@@ -801,7 +801,7 @@ function LDAPConfigTab({ showToast }) {
         <div style={cardStyle}>
           <h4 style={{ margin: '0 0 16px', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: 8 }}>
             <span className="material-symbols-outlined" style={{ fontSize: 18, color: '#FF9800' }}>manage_search</span>
-            Cấu hình tìm kiếm người dùng
+            {t('settings.ldapUserSearch')}
           </h4>
 
           <div style={{ marginBottom: 16 }}>
@@ -823,7 +823,7 @@ function LDAPConfigTab({ showToast }) {
         <div style={cardStyle}>
           <h4 style={{ margin: '0 0 6px', fontSize: '0.9rem', display: 'flex', alignItems: 'center', gap: 8 }}>
             <span className="material-symbols-outlined" style={{ fontSize: 18, color: '#4CAF50' }}>manage_accounts</span>
-            Phân quyền theo nhóm AD (Role Mapping)
+            {t('settings.ldapRoleMapping')}
           </h4>
           <p style={{ margin: '0 0 16px', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
             Điền tên nhóm (CN) trong Active Directory tương ứng với từng vai trò trong hệ thống.
@@ -860,7 +860,7 @@ function LDAPConfigTab({ showToast }) {
           </div>
 
           <div style={{ marginTop: 16, padding: '10px 14px', borderRadius: 8, background: 'rgba(33,150,243,0.07)', border: '1px solid rgba(33,150,243,0.2)', fontSize: '0.82rem', color: 'var(--text-muted)' }}>
-            💡 Khi người dùng đăng nhập lần đầu qua LDAP, tài khoản sẽ tự động được tạo với role tương ứng nhóm AD. Đăng nhập lần sau sẽ cập nhật role nếu nhóm thay đổi.
+            💡 {t('settings.ldapGroupNote')}
           </div>
         </div>
 
@@ -879,7 +879,7 @@ function LDAPConfigTab({ showToast }) {
           </button>
 
           <span style={{ fontSize: '0.8rem', color: 'var(--text-muted)', marginLeft: 4 }}>
-            Cấu hình được lưu ngay lập tức, không cần khởi động lại server.
+            {t('settings.ldapActionNote')}
           </span>
         </div>
 
@@ -903,14 +903,14 @@ function SystemTab({ showToast }) {
       setLoading(true);
       setStats(await api.getDbStats());
     } catch (err) {
-      showToast('Lỗi tải thông số hệ thống: ' + err.message, 'error');
+      showToast(t('settings.loadError') + ': ' + err.message, 'error');
     } finally {
       setLoading(false);
     }
   }
 
   async function handleCompact() {
-    if (!confirm('Tiến hành dọn dẹp và tối ưu hóa CSDL (VACUUM)? Tiến trình có thể mất vài giây.')) return;
+    if (!confirm(`${t('settings.sysOptimize')}?`)) return;
     try {
       setCompacting(true);
       const res = await api.compactDb();
@@ -929,32 +929,32 @@ function SystemTab({ showToast }) {
     <div className="card" style={{ maxWidth: 800, margin: '0 auto' }}>
       <div className="chart-title" style={{ marginBottom: 20 }}>
         <span className="material-symbols-outlined icon-sm">dns</span>
-        System & Database Stats
+        {t('settings.sysStats')}
       </div>
 
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 16, marginBottom: 30 }}>
         <div style={{ background:'var(--surface-1)', padding:16, borderRadius:8, border:'1px solid var(--border)' }}>
-          <div style={{ fontSize:'0.75rem', color:'var(--text-muted)', marginBottom:4 }}>Tài sản (Assets)</div>
+          <div style={{ fontSize:'0.75rem', color:'var(--text-muted)', marginBottom:4 }}>{t('settings.sysAssets')}</div>
           <div style={{ fontSize:'1.25rem', fontWeight:600 }}>{stats?.assets?.toLocaleString() || 0}</div>
         </div>
         <div style={{ background:'var(--surface-1)', padding:16, borderRadius:8, border:'1px solid var(--border)' }}>
-          <div style={{ fontSize:'0.75rem', color:'var(--text-muted)', marginBottom:4 }}>Vật tư (Stock)</div>
+          <div style={{ fontSize:'0.75rem', color:'var(--text-muted)', marginBottom:4 }}>{t('settings.sysStock')}</div>
           <div style={{ fontSize:'1.25rem', fontWeight:600 }}>{stats?.stock_items?.toLocaleString() || 0}</div>
         </div>
         <div style={{ background:'var(--surface-1)', padding:16, borderRadius:8, border:'1px solid var(--border)' }}>
-          <div style={{ fontSize:'0.75rem', color:'var(--text-muted)', marginBottom:4 }}>Yêu cầu (Requests)</div>
+          <div style={{ fontSize:'0.75rem', color:'var(--text-muted)', marginBottom:4 }}>{t('settings.sysRequests')}</div>
           <div style={{ fontSize:'1.25rem', fontWeight:600 }}>{stats?.requests?.toLocaleString() || 0}</div>
         </div>
         <div style={{ background:'var(--surface-1)', padding:16, borderRadius:8, border:'1px solid var(--border)' }}>
-          <div style={{ fontSize:'0.75rem', color:'var(--text-muted)', marginBottom:4 }}>Tài liệu (Documents)</div>
+          <div style={{ fontSize:'0.75rem', color:'var(--text-muted)', marginBottom:4 }}>{t('settings.sysDocs')}</div>
           <div style={{ fontSize:'1.25rem', fontWeight:600 }}>{stats?.documents?.toLocaleString() || 0}</div>
         </div>
         <div style={{ background:'var(--surface-1)', padding:16, borderRadius:8, border:'1px solid var(--border)' }}>
-          <div style={{ fontSize:'0.75rem', color:'var(--text-muted)', marginBottom:4 }}>Onboarding</div>
+          <div style={{ fontSize:'0.75rem', color:'var(--text-muted)', marginBottom:4 }}>{t('settings.sysOnboarding')}</div>
           <div style={{ fontSize:'1.25rem', fontWeight:600 }}>{stats?.employee_requests?.toLocaleString() || 0}</div>
         </div>
         <div style={{ background:'var(--primary-container)', padding:16, borderRadius:8, border:'1px solid var(--primary)' }}>
-          <div style={{ fontSize:'0.75rem', color:'var(--primary)', marginBottom:4 }}>Dung lượng Database</div>
+          <div style={{ fontSize:'0.75rem', color:'var(--primary)', marginBottom:4 }}>{t('settings.sysDbSize')}</div>
           <div style={{ fontSize:'1.25rem', fontWeight:600, color:'var(--primary)' }}>{stats?.db_size || 'N/A'}</div>
         </div>
       </div>
@@ -962,19 +962,16 @@ function SystemTab({ showToast }) {
       <div style={{ background: 'var(--surface-2)', padding: 20, borderRadius: 12 }}>
         <h4 style={{ marginBottom: 8, fontSize: '0.9rem', display:'flex', alignItems:'center', gap:6 }}>
           <span className="material-symbols-outlined" style={{ fontSize:18 }}>storage</span>
-          Tối ưu hóa Database (Compact)
+          {t('settings.sysOptimize')}
         </h4>
         <p style={{ fontSize: '0.8rem', color: 'var(--on-surface-variant)', lineHeight: 1.5, marginBottom: 16 }}>
-          Hệ thống Kinetic Vault sử dụng PostgreSQL, mặc định đã có cơ chế tự động dọn dẹp (Autovacuum) 
-          nên dung lượng thực tế gần như không có giới hạn (chỉ phụ thuộc vào ổ cứng server).<br/>
-          Chức năng <strong>Compact</strong> (VACUUM thủ công) chỉ cần thiết sau khi bạn vừa xóa một lượng 
-          rất lớn dữ liệu cùng lúc để giải phóng dung lượng trống nhanh hơn.
+          {t('settings.sysOptimizeDesc')}
         </p>
         <button className="btn btn-secondary" onClick={handleCompact} disabled={compacting}>
           {compacting ? (
-            <><div className="spinner" style={{ width: 14, height: 14, borderWidth: 2 }}/> Đang tối ưu...</>
+            <><div className="spinner" style={{ width: 14, height: 14, borderWidth: 2 }}/> {t('settings.sysCompacting')}</>
           ) : (
-            <><span className="material-symbols-outlined" style={{ fontSize:18 }}>cleaning_services</span> Compact Database</>
+            <><span className="material-symbols-outlined" style={{ fontSize:18 }}>cleaning_services</span> {t('settings.sysCompact')}</>
           )}
         </button>
       </div>

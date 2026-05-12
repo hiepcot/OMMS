@@ -30,6 +30,7 @@ router.get('/by-department', async (req, res, next) => {
       .select('departments.name as department', db.raw('COUNT(*) as total'))
       .leftJoin('departments', 'assets.department_id', 'departments.id')
       .whereNull('assets.deleted_at')
+      .where('assets.is_personnel', false)
       .groupBy('departments.name')
       .orderBy('total', 'desc');
 
@@ -45,6 +46,7 @@ router.get('/by-status', async (req, res, next) => {
     let query = factoryScope(db('assets'), req)
       .select('current_status as status', db.raw('COUNT(*) as total'))
       .whereNull('deleted_at')
+      .where('is_personnel', false)
       .groupBy('current_status')
       .orderBy('total', 'desc');
 
@@ -66,6 +68,7 @@ router.get('/by-category', async (req, res, next) => {
       )
       .leftJoin('asset_categories', 'assets.category_id', 'asset_categories.id')
       .whereNull('assets.deleted_at')
+      .where('assets.is_personnel', false)
       .groupBy('asset_categories.name', 'asset_categories.icon')
       .orderBy('total', 'desc');
 
@@ -88,6 +91,7 @@ router.get('/eol-forecast', async (req, res, next) => {
 
       let query = factoryScope(db('assets'), req)
         .whereNull('deleted_at')
+        .where('is_personnel', false)
         .where('warranty_expires', '>=', monthStart)
         .where('warranty_expires', '<=', monthEnd);
 
@@ -115,6 +119,7 @@ router.get('/cost-summary', async (req, res, next) => {
       )
       .leftJoin('departments', 'assets.department_id', 'departments.id')
       .whereNull('assets.deleted_at')
+      .where('assets.is_personnel', false)
       .groupBy('departments.name')
       .orderBy('total_cost', 'desc');
 

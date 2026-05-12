@@ -53,7 +53,7 @@ function StatCard({ label, value, sub, icon, accent, trend, onClick }) {
             {trend >= 0 ? 'trending_up' : 'trending_down'}
           </span>
           <span style={{ color: trend >= 0 ? '#4edea3' : '#f87171' }}>
-            {Math.abs(trend)}% so với tháng trước
+            {Math.abs(trend)}{t('dashboard.trendLabel')}
           </span>
         </div>
       )}
@@ -156,24 +156,24 @@ function UserDashboard({ user, t, navigate }) {
         <div className="page-header-actions">
           <div>
             <h1>Dashboard</h1>
-            <p>Tổng quan thiết bị và yêu cầu cá nhân của bạn</p>
+            <p>{t('dashboard.userSubtitle')}</p>
           </div>
           <button className="btn btn-primary btn-sm" onClick={() => navigate('/requests')}>
             <span className="material-symbols-outlined icon-sm">add</span>
-            Tạo yêu cầu mới
+            {t('dashboard.newRequest')}
           </button>
         </div>
       </div>
 
       <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(2, 1fr)', marginBottom: 24 }}>
         <StatCard
-          label="Thiết bị đang mượn"
+          label={t('dashboard.myDevices')}
           value={assets.length}
           icon="devices"
           accent="var(--primary)"
         />
         <StatCard
-          label="Yêu cầu đã gửi"
+          label={t('dashboard.myRequests')}
           value={requests.length}
           icon="confirmation_number"
           accent="#60a5fa"
@@ -184,7 +184,7 @@ function UserDashboard({ user, t, navigate }) {
         <div className="chart-container">
           <div className="chart-title" style={{ marginBottom: 16 }}>
             <span className="material-symbols-outlined icon-sm">inventory_2</span>
-            Danh sách thiết bị
+            {t('dashboard.deviceList')}
           </div>
           {assets.length > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -212,7 +212,7 @@ function UserDashboard({ user, t, navigate }) {
           ) : (
             <div className="empty-state" style={{ padding: '32px 0' }}>
               <span className="material-symbols-outlined" style={{ fontSize: 32, opacity: 0.3 }}>devices</span>
-              <p style={{ marginTop: 8 }}>Bạn chưa mượn thiết bị nào</p>
+              <p style={{ marginTop: 8 }}>{t('dashboard.noDevices')}</p>
             </div>
           )}
         </div>
@@ -220,7 +220,7 @@ function UserDashboard({ user, t, navigate }) {
         <div className="chart-container">
           <div className="chart-title" style={{ marginBottom: 16 }}>
             <span className="material-symbols-outlined icon-sm">history</span>
-            Yêu cầu gần đây
+            {t('dashboard.recentRequests')}
           </div>
           {requests.length > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -234,18 +234,18 @@ function UserDashboard({ user, t, navigate }) {
                     <span className="badge badge-storage">{r.status}</span>
                   </div>
                   <div style={{ fontSize: '0.8125rem', color: 'var(--on-surface-variant)' }}>
-                    {r.type} · {new Date(r.created_at).toLocaleDateString('vi-VN')}
+                    {r.type} · {new Date(r.created_at).toLocaleDateString(t('common.locale'))}
                   </div>
                 </div>
               ))}
               <button className="btn btn-ghost btn-sm" style={{ alignSelf: 'center', marginTop: 8 }} onClick={() => navigate('/requests')}>
-                Xem tất cả
+                {t('dashboard.viewAll')}
               </button>
             </div>
           ) : (
             <div className="empty-state" style={{ padding: '32px 0' }}>
               <span className="material-symbols-outlined" style={{ fontSize: 32, opacity: 0.3 }}>inbox</span>
-              <p style={{ marginTop: 8 }}>Bạn chưa tạo yêu cầu nào</p>
+              <p style={{ marginTop: 8 }}>{t('dashboard.noRequests')}</p>
             </div>
           )}
         </div>
@@ -390,7 +390,7 @@ export default function Dashboard() {
         <div className="chart-container">
           <div className="chart-title">
             <span className="material-symbols-outlined icon-sm">donut_large</span>
-            Phân bổ theo Phòng ban
+            {t('dashboard.byDepartment')}
           </div>
           {distribution.length > 0 ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: 24 }}>
@@ -438,7 +438,7 @@ export default function Dashboard() {
           ) : (
             <div className="empty-state" style={{ height: 200 }}>
               <span className="material-symbols-outlined" style={{ fontSize: 36, opacity: 0.3 }}>donut_large</span>
-              <p style={{ marginTop: 8 }}>Chưa có dữ liệu phân bổ</p>
+              <p style={{ marginTop: 8 }}>{t('dashboard.noDistData')}</p>
             </div>
           )}
         </div>
@@ -447,7 +447,7 @@ export default function Dashboard() {
         <div className="chart-container">
           <div className="chart-title">
             <span className="material-symbols-outlined icon-sm">analytics</span>
-            Tài sản theo Danh mục
+            {t('dashboard.byCategory')}
           </div>
           {categoryStats.length > 0 ? (
             <ResponsiveContainer width="100%" height={200}>
@@ -472,7 +472,7 @@ export default function Dashboard() {
           ) : (
             <div className="empty-state" style={{ height: 200 }}>
               <span className="material-symbols-outlined" style={{ fontSize: 36, opacity: 0.3 }}>bar_chart</span>
-              <p style={{ marginTop: 8 }}>Chưa có dữ liệu danh mục</p>
+              <p style={{ marginTop: 8 }}>{t('dashboard.noCatData')}</p>
             </div>
           )}
         </div>
@@ -485,7 +485,7 @@ export default function Dashboard() {
         <div className="chart-container">
           <div className="chart-title" style={{ marginBottom: 16 }}>
             <span className="material-symbols-outlined icon-sm">category</span>
-            Chi tiết Danh mục
+            {t('dashboard.categoryDetail')}
           </div>
           {categoryStats.length > 0 ? (
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -525,14 +525,14 @@ export default function Dashboard() {
                 style={{ marginTop: 4, alignSelf: 'flex-end' }}
                 onClick={() => navigate('/inventory')}
               >
-                Xem toàn bộ inventory
+                {t('dashboard.viewInventory')}
                 <span className="material-symbols-outlined icon-sm">arrow_forward</span>
               </button>
             </div>
           ) : (
             <div className="empty-state" style={{ padding: '32px 0' }}>
               <span className="material-symbols-outlined" style={{ fontSize: 32, opacity: 0.3 }}>category</span>
-              <p style={{ marginTop: 8 }}>Chưa có dữ liệu</p>
+              <p style={{ marginTop: 8 }}>{t('dashboard.noData')}</p>
             </div>
           )}
         </div>
@@ -542,14 +542,14 @@ export default function Dashboard() {
           <div className="chart-container" style={{ marginBottom: 16 }}>
             <div className="chart-title" style={{ marginBottom: 12 }}>
               <span className="material-symbols-outlined icon-sm">psychology</span>
-              AI Predictive Alerts
+              {t('dashboard.alerts')}
               <span style={{
                 marginLeft: 'auto', fontSize: '0.6875rem', padding: '2px 8px',
                 background: alerts.length > 0 ? 'rgba(248,113,113,0.15)' : 'rgba(78,222,163,0.15)',
                 color: alerts.length > 0 ? '#f87171' : '#4edea3',
                 borderRadius: 999, fontWeight: 600,
               }}>
-                {alerts.length > 0 ? `${alerts.length} cảnh báo` : 'Bình thường'}
+                {alerts.length > 0 ? t('dashboard.alertsCount').replace('{n}', alerts.length) : t('dashboard.allNormal')}
               </span>
             </div>
             {alerts.length > 0 ? (
@@ -562,7 +562,7 @@ export default function Dashboard() {
               }}>
                 <span className="material-symbols-outlined" style={{ color: '#4edea3' }}>check_circle</span>
                 <span style={{ fontSize: '0.875rem', color: 'var(--on-surface)' }}>
-                  Tất cả hệ thống hoạt động bình thường.
+                  {t('dashboard.allSystemsOk')}
                 </span>
               </div>
             )}
@@ -573,7 +573,7 @@ export default function Dashboard() {
             <div className="chart-container" style={{ marginBottom: 16 }}>
               <div className="chart-title" style={{ marginBottom: 12 }}>
                 <span className="material-symbols-outlined icon-sm">inventory_2</span>
-                {t.warehouse?.lowStock || 'Low Stock Alerts'}
+                {t('dashboard.lowStockAlerts')}
                 <span style={{
                   marginLeft: 'auto', fontSize: '0.6875rem', padding: '2px 8px',
                   background: 'rgba(251,146,60,0.15)', color: '#fb923c',
@@ -616,7 +616,7 @@ export default function Dashboard() {
             <div className="chart-container">
               <div className="chart-title" style={{ marginBottom: 12 }}>
                 <span className="material-symbols-outlined icon-sm">monitor_heart</span>
-                System Health
+                {t('dashboard.systemHealth')}
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                 {[
@@ -630,12 +630,12 @@ export default function Dashboard() {
                     status: systemStatus.email?.enabled ? 'online' : 'warning',
                     detail: systemStatus.email?.enabled
                       ? `${systemStatus.email?.host || 'Configured'}`
-                      : 'Chưa cấu hình',
+                      : t('dashboard.notConfigured'),
                   },
                   {
                     label: 'EOL Cron Job',
                     status: systemStatus.cron?.enabled ? 'online' : 'warning',
-                    detail: systemStatus.cron?.schedule || '08:00 hàng ngày',
+                    detail: systemStatus.cron?.schedule || t('dashboard.cronSchedule'),
                   },
                   {
                     label: 'Uptime',
@@ -661,7 +661,7 @@ export default function Dashboard() {
                   onClick={() => navigate('/settings')}
                 >
                   <span className="material-symbols-outlined icon-sm">settings</span>
-                  Cấu hình hệ thống
+                  {t('dashboard.systemConfig')}
                 </button>
               </div>
             </div>
@@ -674,16 +674,16 @@ export default function Dashboard() {
         <div className="chart-container">
           <div className="chart-title" style={{ marginBottom: 16 }}>
             <span className="material-symbols-outlined icon-sm">bolt</span>
-            Thao tác nhanh
+            {t('dashboard.quickActions')}
           </div>
           <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
             {[
-              { label: 'Thêm tài sản', icon: 'add_box', path: '/assets/new', color: 'var(--primary)' },
-              { label: 'Xem Inventory', icon: 'inventory_2', path: '/inventory', color: '#60a5fa' },
-              { label: 'Import Excel', icon: 'upload_file', path: '/import', color: '#a78bfa', roles: ['SuperAdmin'] },
-              { label: 'Báo cáo', icon: 'bar_chart', path: '/reports', color: '#fb923c' },
-              { label: 'Audit Log', icon: 'manage_search', path: '/audit', color: '#f472b6', roles: ['SuperAdmin'] },
-              { label: 'Cài đặt', icon: 'settings', path: '/settings', color: '#34d399', roles: ['SuperAdmin'] },
+              { label: t('dashboard.addAsset'), icon: 'add_box', path: '/assets/new', color: 'var(--primary)' },
+              { label: t('dashboard.viewInventory'), icon: 'inventory_2', path: '/inventory', color: '#60a5fa' },
+              { label: `${t('nav.import')} Excel`, icon: 'upload_file', path: '/import', color: '#a78bfa', roles: ['SuperAdmin'] },
+              { label: t('nav.reports'), icon: 'bar_chart', path: '/reports', color: '#fb923c' },
+              { label: t('nav.audit'), icon: 'manage_search', path: '/audit', color: '#f472b6', roles: ['SuperAdmin'] },
+              { label: t('nav.settings'), icon: 'settings', path: '/settings', color: '#34d399', roles: ['SuperAdmin'] },
             ]
               .filter(a => !a.roles || a.roles.includes(user?.role))
               .map(action => (

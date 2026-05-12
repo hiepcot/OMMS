@@ -19,7 +19,7 @@ export default function ImportWizard() {
   const [loading, setLoading] = useState(false)
 
   const TARGET_FIELDS = [
-    '', 'name', 'model', 'cpu', 'ram', 'year', 'serial_number',
+    '', 'name', 'employee_email', 'employee_position', 'employee_start_date', 'model', 'cpu', 'ram', 'year', 'serial_number',
     'ip_address', 'ssid', 'mac_address', 'poe_ports', 'firmware',
     'imei', 'phone_number', 'nvr', 'channel', 'user', 'department',
     'status', 'location', 'start_year', 'using_yr', 'notes',
@@ -33,7 +33,10 @@ export default function ImportWizard() {
   function generateSmartMapping(headers) {
     const mapping = {};
     const smartDict = {
-      'name': ['tên', 'name', 'thiết bị', 'tài sản', 'ap name', 'device', 'item', 'product', 'sản phẩm', 'host', 'hostname', 'máy tính', 'laptop'],
+      'name': ['tên', 'name', 'thiết bị', 'tài sản', 'ap name', 'device', 'item', 'product', 'sản phẩm', 'host', 'hostname', 'máy tính', 'laptop', 'họ tên', 'nhân viên', 'employee'],
+      'employee_email': ['email', 'thư điện tử', 'tài khoản', 'account'],
+      'employee_position': ['chức vụ', 'position', 'chức danh', 'role', 'title', 'công việc'],
+      'employee_start_date': ['ngày vào', 'ngày tham gia', 'start date', 'vào làm', 'join date', 'bắt đầu làm'],
       'model': ['model', 'mã máy', 'loại', 'dòng', 'kiểu', 'chủng loại', 'version', 'loại thiết bị'],
       'cpu': ['cpu', 'chip', 'vi xử lý', 'processor', 'core'],
       'ram': ['ram', 'bộ nhớ trong', 'memory', 'dung lượng ram'],
@@ -48,10 +51,10 @@ export default function ImportWizard() {
       'nvr': ['nvr', 'đầu ghi', 'camera'],
       'channel': ['kênh', 'channel', 'số kênh'],
       'department': ['phòng', 'ban', 'bộ phận', 'department', 'khoa', 'đơn vị', 'phân xưởng', 'chuyền'],
-      'user': ['người', 'nhân viên', 'user', 'sử dụng', 'cán bộ', 'chủ', 'owner', 'phụ trách', 'quản lý'],
+      'user': ['người sử dụng', 'user', 'sử dụng', 'cán bộ', 'chủ', 'owner', 'phụ trách', 'quản lý'],
       'status': ['trạng thái', 'tình trạng', 'status', 'hiện trạng', 'điều kiện'],
       'location': ['vị trí', 'chỗ', 'địa điểm', 'location', 'khu vực', 'tầng', 'kho', 'phòng máy'],
-      'start_year': ['bắt đầu', 'start', 'ngày mua', 'mua từ', 'purchase', 'nhập'],
+      'start_year': ['ngày mua', 'mua từ', 'purchase', 'nhập'],
       'using_yr': ['thâm niên', 'năm sử dụng', 'using yr', 'tuổi thọ', 'khấu hao'],
       'notes': ['ghi chú', 'note', 'mô tả', 'description', 'chi tiết', 'thông tin thêm', 'remark'],
       'item_type': ['loại mặt hàng', 'item type', 'kiểu', 'chủng loại vật tư'],

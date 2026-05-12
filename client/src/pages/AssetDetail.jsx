@@ -72,12 +72,23 @@ export default function AssetDetail() {
   }
 
   async function handleDelete() {
+    const isWaitScrap = asset?.current_status === 'Wait Scrap'
+    const confirmMsg = isWaitScrap
+      ? `⚠️ Xác nhận THANH LÝ VĨNH VIỄN:\n"${asset?.name}"\n\nHành động này không thể hoàn tác. Thiết bị sẽ chuyển sang Decommissioned.`
+      : `Chuyển "${asset?.name}" vào Wait Scrap (chờ thanh lý)?`
+    if (!confirm(confirmMsg)) return
     try {
-      await api.deleteAsset(id);
-      showToast(t.asset?.deleteSuccess || 'Asset decommissioned', 'success');
-      navigate('/inventory');
+      const result = await api.deleteAsset(id)
+      setShowDeleteConfirm(false)
+      if (result?.step === 'decommissioned') {
+        showToast(`🗑️ Đã thanh lý vĩnh viễn: ${asset?.name}`, 'success')
+        navigate('/inventory')
+      } else {
+        showToast(`⏳ Đã chuyển "${asset?.name}" vào Wait Scrap — xóa lần nữa để thanh lý hoàn toàn`, 'warning')
+        loadAsset() // reload to reflect new status
+      }
     } catch (err) {
-      showToast(t.common?.error + ': ' + err.message, 'error');
+      showToast((t.common?.error || 'Error') + ': ' + err.message, 'error')
     }
   }
 
@@ -141,12 +152,24 @@ export default function AssetDetail() {
     : null;
 
   const isDecommissioned = asset.current_status === 'Decommissioned' || !!asset.deleted_at;
+  const isTerminated = asset.current_status === 'Terminated';
 
-  const canEdit = !isDecommissioned && ['SuperAdmin', 'Admin', 'SuperUser'].includes(user?.role);
+  const canEdit = (!isDecommissioned && !isTerminated) && ['SuperAdmin', 'Admin', 'SuperUser'].includes(user?.role);
 
-  const canCheckout = canEdit && !asset.assigned_user_id &&
+  const canCheckout = canEdit && !asset.is_personnel && !asset.assigned_user_id &&
     ['In Storage', 'Active'].includes(asset.current_status);
-  const canCheckin = canEdit && !!asset.assigned_user_id;
+  const canCheckin = canEdit && !asset.is_personnel && !!asset.assigned_user_id;
+
+  async function handleOffboardPersonnel() {
+    if (!confirm(`⚠️ Xác nhận OFFBOARD nhân viên:\n"${asset.name}"\n\nHành động này sẽ:\n- Thu hồi tài sản IT đang mượn\n- Giảm số lượng license O365\n- Vô hiệu hóa tài khoản đăng nhập (nếu có)\n- Đánh dấu trạng thái Terminated`)) return;
+    try {
+      await api.offboardPersonnel(id);
+      showToast(`✅ Đã offboard nhân viên ${asset.name}`, 'success');
+      loadAsset();
+    } catch (err) {
+      showToast((t.common?.error || 'Error') + ': ' + err.message, 'error');
+    }
+  }
 
   return (
     <div>
@@ -158,11 +181,11 @@ export default function AssetDetail() {
               <span className="material-symbols-outlined">arrow_back</span>
             </button>
             <h1 style={{ fontFamily: 'var(--font-display)', fontSize: '1.5rem', fontWeight: 700 }}>{asset.name}</h1>
-            <span className={`badge ${STATUS_BADGES[asset.current_status] || 'badge-storage'}`}>
+            <span className={`badge ${asset.current_status === 'Terminated' ? 'badge-scrap' : (STATUS_BADGES[asset.current_status] || 'badge-storage')}`}>
               {t.status?.[asset.current_status] || asset.current_status}
             </span>
           </div>
-          <div className="detail-tag" style={{ marginLeft: 44 }}>{asset.asset_tag}</div>
+          <div className="detail-tag" style={{ marginLeft: 44 }}>{asset.is_personnel ? 'EMP' : asset.asset_tag}</div>
         </div>
 
         <div className="detail-actions">
@@ -185,9 +208,15 @@ export default function AssetDetail() {
               <Link to={`/assets/${id}/edit`} className="btn btn-primary">
                 <span className="material-symbols-outlined icon-sm">edit</span> {t.asset?.editAsset || 'Edit'}
               </Link>
-              <button className="btn btn-danger" onClick={() => setShowDeleteConfirm(true)}>
-                <span className="material-symbols-outlined icon-sm">delete</span> {t.common?.delete || 'Delete'}
-              </button>
+              {asset.is_personnel ? (
+                <button className="btn btn-danger" onClick={handleOffboardPersonnel}>
+                  <span className="material-symbols-outlined icon-sm">person_off</span> Offboard
+                </button>
+              ) : (
+                <button className="btn btn-danger" onClick={() => setShowDeleteConfirm(true)}>
+                  <span className="material-symbols-outlined icon-sm">delete</span> {t.common?.delete || 'Delete'}
+                </button>
+              )}
             </>
           )}
         </div>
@@ -247,7 +276,13 @@ export default function AssetDetail() {
           {activeTab === 'overview' && (
             <div className="detail-section">
               <h3>{t.asset?.overview || 'General Info'}</h3>
-              {[
+              {(asset.is_personnel ? [
+                { label: 'Chức vụ', value: asset.employee_position },
+                { label: 'Email / O365', value: asset.employee_email, color: 'var(--primary)' },
+                { label: t.asset?.department || 'Department', value: asset.department_name },
+                { label: 'Ngày vào làm', value: asset.employee_start_date ? new Date(asset.employee_start_date).toLocaleDateString('vi-VN') : '—' },
+                { label: 'Ngày nghỉ việc', value: asset.employee_end_date ? new Date(asset.employee_end_date).toLocaleDateString('vi-VN') : '—', color: asset.employee_end_date ? 'var(--tertiary)' : undefined },
+              ] : [
                 { label: t.asset?.category || 'Category', value: asset.category_name },
                 { label: t.asset?.department || 'Department', value: asset.department_name },
                 { label: t.asset?.assignedTo || 'Assigned To', value: asset.assigned_user_name || '—' },
@@ -266,7 +301,7 @@ export default function AssetDetail() {
                   value: asset.purchase_cost ? `$${Number(asset.purchase_cost).toLocaleString()}` : '—',
                   color: 'var(--primary)',
                 },
-              ].map(({ label, value, color }) => (
+              ]).map(({ label, value, color }) => (
                 <div className="detail-field" key={label}>
                   <span className="detail-field-label">{label}</span>
                   <span className="detail-field-value" style={color ? { color } : {}}>{value || '—'}</span>

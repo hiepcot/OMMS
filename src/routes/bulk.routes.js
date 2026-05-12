@@ -115,19 +115,38 @@ router.post('/bulk', authorize('SuperAdmin', 'Admin', 'SuperUser'), async (req, 
         return res.status(403).json({ error: 'Only SuperAdmin can bulk delete assets' });
       }
 
-      await trx('assets').whereIn('id', accessibleIds).update({
-        deleted_at: new Date(),
-        current_status: 'Decommissioned',
-      });
+      // Step 1: Assets NOT in Wait Scrap -> Move to Wait Scrap
+      const toScrap = assets.filter(a => a.current_status !== 'Wait Scrap').map(a => a.id);
+      if (toScrap.length > 0) {
+        await trx('assets').whereIn('id', toScrap).update({
+          current_status: 'Wait Scrap',
+          assigned_user_id: null,
+          updated_at: new Date(),
+        });
+      }
+
+      // Step 2: Assets ALREADY in Wait Scrap -> Decommissioned
+      const toDecommission = assets.filter(a => a.current_status === 'Wait Scrap').map(a => a.id);
+      if (toDecommission.length > 0) {
+        await trx('assets').whereIn('id', toDecommission).update({
+          deleted_at: new Date(),
+          current_status: 'Decommissioned',
+          assigned_user_id: null,
+          updated_at: new Date(),
+        });
+      }
 
       for (const asset of assets) {
+        const isScraping = asset.current_status !== 'Wait Scrap';
         await logAudit({
           userId: req.user.id,
-          action: 'BULK_DELETE',
+          action: isScraping ? 'UPDATE' : 'BULK_DELETE',
           entityType: 'asset',
           entityId: asset.id,
           oldValues: { current_status: asset.current_status },
-          newValues: { deleted_at: new Date(), current_status: 'Decommissioned' },
+          newValues: isScraping 
+            ? { current_status: 'Wait Scrap' } 
+            : { deleted_at: new Date(), current_status: 'Decommissioned' },
           db: trx,
         });
       }

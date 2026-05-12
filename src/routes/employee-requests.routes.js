@@ -86,58 +86,101 @@ router.put('/:id', authorize('SuperAdmin','Admin'), async (req, res, next) => {
       updates.completed_at = new Date();
       const cleanEmail = email.trim().toLowerCase();
 
-      // 1) Find or create system user
-      let systemUser = await db('users').where({ email: cleanEmail }).whereNull('deleted_at').first();
-      if (!systemUser) {
-        const bcrypt = require('bcryptjs');
-        const pw = await bcrypt.hash('changeme', 10);
-        let deptId = null;
-        if (er.department_name) {
-          const dept = await db('departments').where('name','ilike',er.department_name.trim()).first();
-          if (dept) deptId = dept.id;
-        }
-        const [u] = await db('users').insert({
-          name: er.full_name || 'New Employee', email: cleanEmail,
-          password_hash: pw, role: 'User', status: 'Active',
-          department_id: deptId, factory_id: req.factoryId,
-        }).returning('*');
-        systemUser = u;
-      }
-      updates.system_user_id = systemUser.id;
-
       // 2) Create O365 license asset
       let licCat = await db('asset_categories').where('name','ilike','%license%').first();
-      if (!licCat) {
-        const [c] = await db('asset_categories').insert({ name:'Software License', factory_id: req.factoryId }).returning('*');
-        licCat = c;
+      // ─── NEW LOGIC: Create Personnel Asset & Increment O365 Pool ───
+      let personnelCat = await db('asset_categories').where({ name: 'Nhân viên' }).first();
+      if (!personnelCat) {
+        const [c] = await db('asset_categories').insert({ name: 'Nhân viên', icon: 'badge' }).returning('*');
+        personnelCat = c;
       }
+      
       let deptId2 = null;
       if (er.department_name) {
-        const dept = await db('departments').where('name','ilike',er.department_name.trim()).first();
+        const dept = await db('departments').where('name', 'ilike', er.department_name.trim()).first();
         if (dept) deptId2 = dept.id;
       }
-      const yr = new Date().getFullYear();
-      const [licAsset] = await db('assets').insert({
-        name: `MS Office 365 — ${er.full_name || cleanEmail}`,
-        asset_tag: `O365-${Date.now()}`,
-        category_id: licCat.id, current_status: 'Active',
-        assigned_user_id: systemUser.id, department_id: deptId2,
-        factory_id: req.factoryId,
-        purchase_date: `${yr}-01-01`, warranty_expires: `${yr}-12-31`,
-        notes: `Tự động tạo từ Onboarding #${req.params.id}`,
-      }).returning('*');
-      updates.o365_license_id = licAsset.id;
 
-      // 3) Add to staff_roster
-      const existing = await db('staff_roster')
-        .where({ email: cleanEmail, factory_id: req.factoryId }).whereNull('deleted_at').first();
-      if (!existing) {
+      // Create Personnel Asset
+      const existingPersonnel = await db('assets')
+        .where({ employee_email: cleanEmail, is_personnel: true, factory_id: req.factoryId })
+        .whereNull('deleted_at')
+        .first();
+
+      let personnelAssetId;
+      if (!existingPersonnel) {
+        const [newPersonnel] = await db('assets').insert({
+          name: er.full_name || cleanEmail,
+          category_id: personnelCat.id,
+          is_personnel: true,
+          employee_email: cleanEmail,
+          employee_position: er.position,
+          employee_start_date: er.start_date,
+          current_status: 'Active',
+          department_id: deptId2,
+          factory_id: req.factoryId,
+          notes: `Tạo tự động từ Onboarding #${req.params.id}`,
+        }).returning('id');
+        personnelAssetId = newPersonnel.id;
+      }
+
+      // 3) Create record in staff_roster for license tracking
+      const existingStaff = await db('staff_roster')
+        .where({ email: cleanEmail, factory_id: req.factoryId })
+        .whereNull('deleted_at')
+        .first();
+
+      if (!existingStaff) {
         await db('staff_roster').insert({
-          full_name: er.full_name || cleanEmail, email: cleanEmail,
-          department_name: er.department_name, position: er.position,
-          start_date: er.start_date, status: 'Active', source: 'onboarding',
-          onboarding_id: req.params.id, factory_id: req.factoryId, created_by: req.user.id,
+          full_name:       er.full_name,
+          email:           cleanEmail,
+          department_name: er.department_name,
+          position:        er.position,
+          start_date:      er.start_date,
+          status:          'Active',
+          source:          'onboarding',
+          onboarding_id:   er.id,
+          factory_id:      req.factoryId,
+          created_by:      req.user.id,
         });
+      }
+
+      }
+
+      // 4) Provision software licenses (Generic Automation)
+      let softList = [];
+      try { softList = JSON.parse(provisioned_software || '[]'); } catch(e) { softList = []; }
+      
+      if (Array.isArray(softList) && softList.length > 0) {
+        for (const softName of softList) {
+          // Find matching license pool in this factory
+          const pool = await db('assets')
+            .join('asset_categories', 'assets.category_id', 'asset_categories.id')
+            .where('asset_categories.name', 'ilike', '%Software License%')
+            .andWhere('assets.name', 'ilike', `%${softName}%`)
+            .andWhere('assets.factory_id', req.factoryId)
+            .whereNull('assets.deleted_at')
+            .first('assets.id', 'assets.name');
+
+          if (pool) {
+            await db('assets')
+              .where({ id: pool.id })
+              .update({ 
+                quantity_assigned: db.raw('COALESCE(quantity_assigned, 0) + 1'),
+                updated_at: new Date()
+              });
+            
+            // Log to audit trail
+            await db('audit_logs').insert({
+              entity_type: 'Asset',
+              entity_id:   pool.id,
+              action:      'Provision',
+              user_id:     req.user.id,
+              factory_id:  req.factoryId,
+              notes:       `Tự động cấp phát cho ${er.full_name} (${cleanEmail}) qua Onboarding #${req.params.id}`,
+            });
+          }
+        }
       }
     }
 

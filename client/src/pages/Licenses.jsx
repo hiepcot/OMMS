@@ -67,6 +67,16 @@ export default function Licenses() {
     try { await api.deleteStaff(s.id, reason); showToast('✅ Đã offboard — dữ liệu được lưu lại','success'); loadStaff() }
     catch(err) { showToast('❌ '+err.message,'error') }
   }
+  async function handleStaffSync() {
+    if (!confirm('Hệ thống sẽ quét danh mục "Nhân viên" trong Assets và thêm những người chưa có vào báo cáo này. Tiếp tục?')) return
+    setStaffLoading(true)
+    try {
+      const res = await api.syncStaffFromAssets()
+      showToast(`✅ Đã đồng bộ: ${res.inserted} nhân sự mới, bỏ qua ${res.skipped} người đã có.`, 'success')
+      loadStaff()
+    } catch (err) { showToast('❌ '+err.message, 'error') }
+    finally { setStaffLoading(false) }
+  }
   async function handleImport(e) {
     const file = e.target.files[0]; if (!file) return
     setImporting(true)
@@ -431,6 +441,10 @@ export default function Licenses() {
               <button className="btn btn-secondary btn-sm" onClick={()=>importRef.current.click()} disabled={importing}>
                 <span className="material-symbols-outlined icon-sm">upload_file</span>
                 {importing ? 'Đang import...' : 'Import Excel/CSV'}
+              </button>
+              <button className="btn btn-secondary btn-sm" onClick={handleStaffSync} title="Đồng bộ từ danh mục Nhân viên trong Assets">
+                <span className="material-symbols-outlined icon-sm">sync</span>
+                Đồng bộ Assets
               </button>
               <button className="btn btn-primary btn-sm" onClick={()=>{setEditingStaff(null);setStaffForm({full_name:'',email:'',department_name:'',position:'',start_date:''});setShowStaffForm(true)}}>
                 <span className="material-symbols-outlined icon-sm">person_add</span> Thêm nhân sự

@@ -91,12 +91,12 @@ function TransactionModal({ item, type, onClose, onComplete }) {
           <div style={{ marginBottom: 20, padding: 12, background: 'var(--surface-container-highest)', borderRadius: 8 }}>
             <div style={{ fontSize: '0.875rem', fontWeight: 600, color: 'var(--on-surface)' }}>{item.name}</div>
             <div style={{ fontSize: '0.75rem', color: 'var(--on-surface-variant)', marginTop: 4 }}>
-              Tag: {item.asset_tag} · Current Stock: {item.quantity_on_hand} {item.unit}
+              {t('warehouse.tag')}: {item.asset_tag} · {t('warehouse.curStock')}: {item.quantity_on_hand} {item.unit}
             </div>
           </div>
 
           <div className="form-group">
-            <label className="form-label">{type === 'ADJUST' ? 'New Total Quantity' : 'Quantity'}</label>
+            <label className="form-label">{type === 'ADJUST' ? t('warehouse.qtyNew') : t('warehouse.qty')}</label>
             <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
               <input type="number" step="0.01" min={type === 'OUT' ? "0.01" : "0"} max={type === 'OUT' ? item.quantity_on_hand : undefined}
                 className="form-input" required
@@ -107,14 +107,14 @@ function TransactionModal({ item, type, onClose, onComplete }) {
 
           {type !== 'ADJUST' && (
             <div className="form-group">
-              <label className="form-label">Reference No. (PO/Invoice/Ticket)</label>
+              <label className="form-label">{t('warehouse.refFull')}</label>
               <input type="text" className="form-input"
                 value={form.reference_no} onChange={e => setForm({...form, reference_no: e.target.value})} />
             </div>
           )}
 
           <div className="form-group">
-            <label className="form-label">Reason / Notes</label>
+            <label className="form-label">{t('warehouse.reason')}</label>
             <textarea className="form-input" rows="3" required={type === 'ADJUST'}
               value={form.reason} onChange={e => setForm({...form, reason: e.target.value})}></textarea>
           </div>
@@ -215,11 +215,11 @@ export default function Stock() {
           <select className="form-select" style={{ minWidth: 150 }}
             value={filters.item_type}
             onChange={e => { setFilters({ ...filters, item_type: e.target.value }); setPagination({ ...pagination, page: 1 }) }}>
-            <option value="">All Types</option>
-            <option value="consumable">Consumables</option>
-            <option value="spare_part">Spare Parts</option>
-            <option value="raw_material">Raw Materials</option>
-            <option value="tool">Tools</option>
+            <option value="">{t('warehouse.allTypes')}</option>
+            <option value="consumable">{t('warehouse.consumables')}</option>
+            <option value="spare_part">{t('warehouse.spareParts')}</option>
+            <option value="raw_material">{t('warehouse.rawMaterials')}</option>
+            <option value="tool">{t('warehouse.tools')}</option>
           </select>
 
           <label style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: '0.875rem', color: 'var(--on-surface)' }}>
@@ -243,12 +243,12 @@ export default function Stock() {
           <table className="data-table">
             <thead>
               <tr>
-                <th>Item Details</th>
-                <th>Category</th>
-                <th>Location</th>
-                <th style={{ textAlign: 'right' }}>On Hand</th>
-                <th style={{ textAlign: 'center' }}>Status</th>
-                <th style={{ textAlign: 'right' }}>Actions</th>
+                <th>{t('warehouse.itemDetails')}</th>
+                <th>{t('warehouse.category')}</th>
+                <th>{t('warehouse.location')}</th>
+                <th style={{ textAlign: 'right' }}>{t('warehouse.onHand')}</th>
+                <th style={{ textAlign: 'center' }}>{t('warehouse.status')}</th>
+                <th style={{ textAlign: 'right' }}>{t('common.actions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -273,15 +273,15 @@ export default function Stock() {
                       </div>
                       {(item.reorder_point || item.min_stock) && (
                         <div style={{ fontSize: '0.6875rem', color: 'var(--on-surface-variant)', marginTop: 2 }}>
-                          Min: {item.reorder_point || item.min_stock}
+                          {t('warehouse.minStock')}: {item.reorder_point || item.min_stock}
                         </div>
                       )}
                     </td>
                     <td style={{ textAlign: 'center' }}>
                       {isLow ? (
-                        <span className="status-badge" style={{ background: 'rgba(248,113,113,0.15)', color: '#f87171' }}>Low Stock</span>
+                        <span className="status-badge" style={{ background: 'rgba(248,113,113,0.15)', color: '#f87171' }}>{t('warehouse.lowStock')}</span>
                       ) : (
-                        <span className="status-badge" style={{ background: 'rgba(78,222,163,0.15)', color: '#4edea3' }}>Healthy</span>
+                        <span className="status-badge" style={{ background: 'rgba(78,222,163,0.15)', color: '#4edea3' }}>{t('warehouse.healthy')}</span>
                       )}
                     </td>
                     <td>
@@ -316,13 +316,13 @@ export default function Stock() {
         {!loading && items.length > 0 && pagination.totalPages > 1 && (
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: 16 }}>
             <span style={{ fontSize: '0.8125rem', color: 'var(--on-surface-variant)' }}>
-              Page {pagination.page} of {pagination.totalPages} · {pagination.total} items
+              {t('common.page')} {pagination.page} {t('common.of')} {pagination.totalPages} · {pagination.total} {t('common.items') || 'items'}
             </span>
             <div style={{ display: 'flex', gap: 4 }}>
               <button className="btn btn-ghost btn-sm" disabled={pagination.page <= 1}
-                onClick={() => setPagination(p => ({ ...p, page: p.page - 1 }))}>Prev</button>
+                onClick={() => setPagination(p => ({ ...p, page: p.page - 1 }))}>{t('common.prev') || 'Prev'}</button>
               <button className="btn btn-ghost btn-sm" disabled={pagination.page >= pagination.totalPages}
-                onClick={() => setPagination(p => ({ ...p, page: p.page + 1 }))}>Next</button>
+                onClick={() => setPagination(p => ({ ...p, page: p.page + 1 }))}>{t('common.next') || 'Next'}</button>
             </div>
           </div>
         )}

@@ -173,4 +173,57 @@ router.post('/import', authorize('SuperAdmin', 'Admin'), upload.single('file'), 
   } catch (err) { next(err); }
 });
 
+// ─── POST /api/staff/sync-from-assets — Đồng bộ từ danh mục "Nhân viên" ───────
+router.post('/sync-from-assets', authorize('SuperAdmin', 'Admin'), async (req, res, next) => {
+  try {
+    // 1. Tìm category "Nhân viên"
+    const personnelCat = await db('asset_categories')
+      .where('name', 'ilike', '%nhân viên%')
+      .orWhere('name', 'ilike', '%personnel%')
+      .first();
+    
+    if (!personnelCat) return res.status(404).json({ error: 'Không tìm thấy danh mục "Nhân viên" trong Assets' });
+
+    // 2. Lấy tất cả assets thuộc category này
+    const assets = await factoryScope(db('assets'), req, 'assets')
+      .where({ category_id: personnelCat.id, is_personnel: true })
+      .whereNull('deleted_at');
+
+    if (!assets.length) return res.json({ success: true, inserted: 0, message: 'Không có nhân sự nào trong Assets để đồng bộ' });
+
+    // 3. Đồng bộ vào staff_roster
+    let inserted = 0, skipped = 0;
+    for (const a of assets) {
+      const email = a.employee_email ? a.employee_email.toLowerCase() : null;
+      
+      // Kiểm tra xem đã có trong roster chưa
+      let existing;
+      if (email) {
+        existing = await factoryScope(db('staff_roster'), req, 'staff_roster')
+          .where({ email }).whereNull('deleted_at').first();
+      } else {
+        existing = await factoryScope(db('staff_roster'), req, 'staff_roster')
+          .where({ full_name: a.name, factory_id: a.factory_id }).whereNull('deleted_at').first();
+      }
+
+      if (existing) { skipped++; continue; }
+
+      await db('staff_roster').insert({
+        full_name:       a.name,
+        email:           email,
+        department_name: a.department_name, // staff.routes.js assumes department_name is a string in staff_roster
+        position:        a.employee_position,
+        start_date:      a.employee_start_date,
+        status:          a.current_status || 'Active',
+        source:          'sync',
+        factory_id:      a.factory_id,
+        created_by:      req.user.id,
+      });
+      inserted++;
+    }
+
+    res.json({ success: true, inserted, skipped, total: assets.length });
+  } catch (err) { next(err); }
+});
+
 module.exports = router;

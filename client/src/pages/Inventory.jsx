@@ -87,7 +87,7 @@ export default function Inventory() {
   async function loadAssets() {
     setLoading(true)
     try {
-      const params = {}
+      const params = { is_personnel: false }
       Object.entries(filters).forEach(([k, v]) => { if (v) params[k] = v })
       const res = viewMode === 'decommissioned'
         ? await api.getDecommissionedAssets(params)
@@ -106,14 +106,33 @@ export default function Inventory() {
     loadAssets()
   }
 
-  async function handleDelete(id, name) {
-    if (!confirm(t('inventory.confirmDelete').replace('{name}', name))) return
+  async function handleDelete(id, name, currentStatus) {
+    const isWaitScrap = currentStatus === 'Wait Scrap'
+    const confirmMsg = isWaitScrap
+      ? `⚠️ ${t('inventory.confirmDelete').replace('{name}', name)}\n\n${t('asset.confirmDeleteMsg')}`
+      : t('inventory.confirmDelete').replace('{name}', name)
+    if (!confirm(confirmMsg)) return
     try {
-      await api.deleteAsset(id)
-      showToast(t('inventory.deleteSuccess').replace('{name}', name), 'success')
+      const result = await api.deleteAsset(id)
+      if (result?.step === 'decommissioned') {
+        showToast(`🗑️ ${name} — ${t('asset.deleteSuccess') || 'Decommissioned'}`, 'success')
+      } else {
+        showToast(t('inventory.deleteSuccess').replace('{name}', name), 'warning')
+      }
       loadAssets()
     } catch (err) {
       showToast(err.message, 'error')
+    }
+  }
+
+  async function handleOffboardPersonnel(asset) {
+    if (!confirm(`⚠️ ${t('employee.confirmOffboard')}:\n"${asset.name}"\n\n${t('employee.autoActions')}\n- ${t('employee.revokeLicense')}\n- ${t('employee.lockAccount')}\n- ${t('employee.markInactive')}`)) return;
+    try {
+      await api.offboardPersonnel(asset.id);
+      showToast(`✅ ${asset.name} — ${t('employee.offboarding')}`, 'success');
+      loadAssets();
+    } catch (err) {
+      showToast(t('common.error') + ': ' + err.message, 'error');
     }
   }
 
@@ -151,7 +170,10 @@ export default function Inventory() {
   }
 
   async function handleBulkDelete() {
-    if (!confirm(t('inventory.confirmBulkDelete').replace('{n}', selected.size))) return
+    const msg = isBulkScrap
+      ? `⚠️ ${t('inventory.confirmBulkDelete').replace('{n}', selected.size)}\n${t('asset.confirmDeleteMsg')}`
+      : t('inventory.confirmBulkDelete').replace('{n}', selected.size)
+    if (!confirm(msg)) return
     await handleBulkAction('delete')
   }
 
@@ -187,6 +209,10 @@ export default function Inventory() {
 
   const allSelected = assets.length > 0 && selected.size === assets.length
   const someSelected = selected.size > 0 && selected.size < assets.length
+  const isBulkScrap = Array.from(selected).every(id => {
+    const asset = assets.find(a => a.id === id)
+    return !asset || asset.current_status === 'Wait Scrap'
+  })
 
   return (
     <div>
@@ -207,9 +233,9 @@ export default function Inventory() {
                 disabled={exportLoading}
               >
                 {exportLoading ? (
-                  <><div className="spinner-sm" /> Xuất file...</>
+                  <><div className="spinner-sm" /> {t('common.exporting')}</>
                 ) : (
-                  <><span className="material-symbols-outlined icon-sm">download</span> Export <span className="material-symbols-outlined icon-sm">expand_more</span></>
+                  <><span className="material-symbols-outlined icon-sm">download</span> {t('common.export')} <span className="material-symbols-outlined icon-sm">expand_more</span></>
                 )}
               </button>
               {showExportMenu && (
@@ -217,11 +243,11 @@ export default function Inventory() {
                   <div className="dropdown-header">{t('common.exportAll')}</div>
                   <button className="dropdown-item" onClick={() => handleExport('csv')}>
                     <span className="material-symbols-outlined icon-sm">table_view</span>
-                    Export CSV
+                    {t('common.export')} CSV
                   </button>
                   <button className="dropdown-item" onClick={() => handleExport('xlsx')}>
                     <span className="material-symbols-outlined icon-sm">grid_on</span>
-                    Export Excel (.xlsx)
+                    {t('common.export')} Excel (.xlsx)
                   </button>
                   {selected.size > 0 && (
                     <>
@@ -229,11 +255,11 @@ export default function Inventory() {
                       <div className="dropdown-header">{t('common.exportSelected').replace('{n}', selected.size)}</div>
                       <button className="dropdown-item" onClick={() => handleExport('csv', true)}>
                         <span className="material-symbols-outlined icon-sm">table_view</span>
-                        Export selected → CSV
+                        {t('common.exportSelected').replace('{n}', '')} → CSV
                       </button>
                       <button className="dropdown-item" onClick={() => handleExport('xlsx', true)}>
                         <span className="material-symbols-outlined icon-sm">grid_on</span>
-                        Export selected → Excel
+                        {t('common.exportSelected').replace('{n}', '')} → Excel
                       </button>
                     </>
                   )}
@@ -244,25 +270,25 @@ export default function Inventory() {
             {user?.role !== 'User' && (
               <button className="btn btn-secondary btn-sm" onClick={() => {
                 if (localStorage.getItem('vault_factory_id') === 'all') {
-                  showToast('Please select a specific factory from the sidebar to import assets.', 'warning');
+                  showToast(t('inventory.selectFactoryWarning'), 'warning');
                 } else {
                   navigate('/import');
                 }
               }}>
                 <span className="material-symbols-outlined icon-sm">upload_file</span>
-                Import
+                {t('inventory.importAsset')}
               </button>
             )}
             {user?.role !== 'User' && (
               <button className="btn btn-primary btn-sm" onClick={() => {
                 if (localStorage.getItem('vault_factory_id') === 'all') {
-                  showToast('Please select a specific factory from the sidebar to add an asset.', 'warning');
+                  showToast(t('inventory.selectFactoryWarning'), 'warning');
                 } else {
                   navigate('/assets/new');
                 }
               }}>
                 <span className="material-symbols-outlined icon-sm">add</span>
-                Add Asset
+                {t('inventory.addAsset')}
               </button>
             )}
           </div>
@@ -406,16 +432,31 @@ export default function Inventory() {
                       onChange={() => toggleSelect(asset.id)}
                     />
                   </td>
-                  <td><span className="mono">{asset.asset_tag || '—'}</span></td>
-                  <td style={{ fontWeight: 500 }}>{asset.name}</td>
+                  <td><span className="mono">{asset.is_personnel ? 'EMP' : (asset.asset_tag || '—')}</span></td>
+                  <td>
+                    {asset.is_personnel ? (
+                      <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                        <div style={{ width: 28, height: 28, borderRadius: '50%', background: 'linear-gradient(135deg,var(--primary),var(--primary-container))', display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: '0.75rem', fontWeight: 700, color: 'var(--on-primary)' }}>
+                          {asset.name?.charAt(0) || 'E'}
+                        </div>
+                        <span style={{ fontWeight: 500 }}>{asset.name}</span>
+                      </div>
+                    ) : (
+                      <span style={{ fontWeight: 500 }}>{asset.name}</span>
+                    )}
+                  </td>
                   <td>
                     <span style={{ display: 'flex', alignItems: 'center', gap: 6, color: 'var(--on-surface-variant)', fontSize: '0.8125rem' }}>
                       <span className="material-symbols-outlined icon-sm">{asset.category_icon || 'inventory_2'}</span>
                       {asset.category_name}
                     </span>
                   </td>
-                  <td style={{ color: asset.assigned_user_name ? 'var(--on-surface)' : 'var(--outline)' }}>
-                    {asset.assigned_user_name || (
+                  <td style={{ color: (asset.is_personnel ? asset.employee_email : asset.assigned_user_name) ? 'var(--on-surface)' : 'var(--outline)' }}>
+                    {asset.is_personnel ? (
+                      <span className="mono" style={{ fontSize: '0.8125rem' }}>{asset.employee_email || '—'}</span>
+                    ) : asset.assigned_user_name ? (
+                      asset.assigned_user_name
+                    ) : (
                       <span style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
                         <span className="material-symbols-outlined icon-xs" style={{ color: 'var(--success)' }}>circle</span>
                         {t('inventory.unassigned')}
@@ -426,16 +467,20 @@ export default function Inventory() {
                     {asset.department_name || '—'}
                   </td>
                   <td>
-                    <span className={`badge ${STATUS_BADGES[asset.current_status] || 'badge-storage'}`}>
+                    <span className={`badge ${asset.current_status === 'Terminated' ? 'badge-scrap' : (STATUS_BADGES[asset.current_status] || 'badge-storage')}`}>
                       {asset.current_status}
                     </span>
                   </td>
                   <td>
-                    {asset.details && (
+                    {asset.is_personnel ? (
+                      <span style={{ fontSize: '0.8125rem', color: 'var(--on-surface-variant)' }}>
+                        {asset.employee_position || '—'}
+                      </span>
+                    ) : asset.details ? (
                       <span className="mono" style={{ fontSize: '0.75rem', color: 'var(--on-surface-variant)' }}>
                         {[asset.details.cpu, asset.details.ram, asset.details.model].filter(Boolean).join(' · ')}
                       </span>
-                    )}
+                    ) : null}
                   </td>
                   <td onClick={e => e.stopPropagation()}>
                     <div style={{ display: 'flex', gap: 2 }}>
@@ -447,13 +492,34 @@ export default function Inventory() {
                         <span className="material-symbols-outlined icon-sm">open_in_new</span>
                       </button>
                       {['SuperAdmin', 'Admin', 'SuperUser'].includes(user?.role) && (
-                        <button
-                          className="btn btn-ghost btn-sm"
-                          title="Chỉnh sửa"
-                          onClick={() => navigate(`/assets/${asset.id}/edit`)}
-                        >
-                          <span className="material-symbols-outlined icon-sm">edit</span>
-                        </button>
+                        <>
+                          <button
+                            className="btn btn-ghost btn-sm"
+                            title="Chỉnh sửa"
+                            onClick={() => navigate(`/assets/${asset.id}/edit`)}
+                          >
+                            <span className="material-symbols-outlined icon-sm">edit</span>
+                          </button>
+                          {asset.is_personnel && asset.current_status !== 'Terminated' ? (
+                            <button
+                              className="btn btn-ghost btn-sm"
+                              title="Offboard (Thu hồi tài sản, License & Vô hiệu hóa login)"
+                              onClick={(e) => { e.stopPropagation(); handleOffboardPersonnel(asset); }}
+                              style={{ color: 'var(--tertiary)' }}
+                            >
+                              <span className="material-symbols-outlined icon-sm">person_off</span>
+                            </button>
+                          ) : !asset.is_personnel && (
+                            <button
+                              className="btn btn-ghost btn-sm"
+                              title="Chuyển vào Scrap / Thanh lý"
+                              onClick={(e) => { e.stopPropagation(); handleDelete(asset.id, asset.name, asset.current_status); }}
+                              style={{ color: 'var(--error)' }}
+                            >
+                              <span className="material-symbols-outlined icon-sm">delete</span>
+                            </button>
+                          )}
+                        </>
                       )}
                     </div>
                   </td>
@@ -557,8 +623,10 @@ export default function Inventory() {
                 onClick={handleBulkDelete}
                 disabled={bulkLoading}
               >
-                {bulkLoading ? <div className="spinner-sm" /> : <span className="material-symbols-outlined icon-sm">delete</span>}
-                {t('common.delete')}
+                {bulkLoading ? <div className="spinner-sm" /> : <span className="material-symbols-outlined icon-sm">
+                  {isBulkScrap ? 'delete_forever' : 'delete_sweep'}
+                </span>}
+                {isBulkScrap ? t('common.delete') : t('inventory.moveToScrap')}
               </button>
             )}
           </div>

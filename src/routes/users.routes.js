@@ -95,17 +95,34 @@ router.put('/:id/reset-password', async (req, res, next) => {
   } catch (err) { next(err); }
 });
 
-// DELETE /api/users/:id — SOFT DELETE & OFFBOARDING
+// DELETE /api/users/:id — OFFBOARDING ONLY
+// ⚠️ Must be called via the Offboarding workflow (requires X-Offboarding-Confirm header)
+// Direct deletion without the header is blocked to prevent accidental data loss
 router.delete('/:id', async (req, res, next) => {
   const trx = await db.transaction();
   try {
     const userId = req.params.id;
-    
+
+    // ── Guard: Only allow via Offboarding modal (not direct API call) ─────────
+    if (req.headers['x-offboarding-confirm'] !== 'true') {
+      await trx.rollback();
+      return res.status(403).json({
+        error: 'Không thể xóa user trực tiếp. Vui lòng sử dụng quy trình Offboarding để thu hồi tài sản và vô hiệu hóa tài khoản.',
+        code: 'USE_OFFBOARDING_FLOW',
+      });
+    }
+
+    // Prevent self-deletion
+    if (userId === req.user.id) {
+      await trx.rollback();
+      return res.status(400).json({ error: 'Không thể offboard chính mình' });
+    }
+
     // 1. Get all assigned assets
     const assets = await factoryScope(db('assets').transacting(trx), req)
       .where({ assigned_user_id: userId })
       .whereNull('deleted_at');
-    
+
     // 2. Unassign and move to In Storage
     if (assets.length > 0) {
       await factoryScope(db('assets').transacting(trx), req)
@@ -132,9 +149,9 @@ router.delete('/:id', async (req, res, next) => {
 
     await trx.commit();
     res.json({ message: 'User offboarded successfully', assets_recovered: assets.length });
-  } catch (err) { 
+  } catch (err) {
     await trx.rollback();
-    next(err); 
+    next(err);
   }
 });
 

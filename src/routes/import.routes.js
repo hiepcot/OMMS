@@ -172,6 +172,8 @@ router.post('/commit', async (req, res, next) => {
       }
 
       try {
+        const isPersonnel = categoryType && categoryType.toLowerCase() === 'nhân viên';
+
         // Resolve user by name
         let assignedUserId = null;
         if (mapped.user || mapped.USER) {
@@ -185,14 +187,20 @@ router.post('/commit', async (req, res, next) => {
 
         // Resolve department by name
         let departmentId = null;
+        let hrDepartment = null;
         if (mapped.department || mapped.DEPT || mapped.dept) {
           const deptName = mapped.department || mapped.DEPT || mapped.dept;
-          const dept = await factoryScope(db('departments'), req).where('name', 'ilike', `%${deptName}%`).first();
-          if (dept) {
-            departmentId = dept.id;
+          if (isPersonnel) {
+            // For personnel, don't create real departments to avoid polluting the DB
+            hrDepartment = deptName;
           } else {
-            const [newDept] = await db('departments').insert({ name: deptName, factory_id: req.factoryId }).returning('*');
-            departmentId = newDept.id;
+            const dept = await factoryScope(db('departments'), req).where('name', 'ilike', `%${deptName}%`).first();
+            if (dept) {
+              departmentId = dept.id;
+            } else {
+              const [newDept] = await db('departments').insert({ name: deptName, factory_id: req.factoryId }).returning('*');
+              departmentId = newDept.id;
+            }
           }
         }
 
@@ -211,6 +219,7 @@ router.post('/commit', async (req, res, next) => {
 
         // Build JSONB details
         const details = {};
+        if (hrDepartment) details.hr_department = hrDepartment;
         const detailFields = ['model', 'MODEL', 'cpu', 'CPU', 'ram', 'RAM', 'serial_number',
           'ip_address', 'IP', 'ssid', 'SSID', 'mac_address', 'MAC',
           'poe_ports', 'imei', 'phone_number', 'nvr', 'channel'];
@@ -241,10 +250,16 @@ router.post('/commit', async (req, res, next) => {
         const name = mapped.name || mapped.NAME || mapped['AP NAME'] || mapped.ap_name
           || mapped.model || mapped.MODEL || `Imported Asset ${i + 1}`;
 
-        await db('assets').insert({
+        let empStartDate = null;
+        if (mapped.employee_start_date) {
+          const dt = new Date(mapped.employee_start_date);
+          if (!isNaN(dt)) empStartDate = dt.toISOString().split('T')[0];
+        }
+
+        const insertPayload = {
           name,
           category_id: categoryId,
-          assigned_user_id: assignedUserId,
+          assigned_user_id: isPersonnel ? null : assignedUserId,
           department_id: departmentId,
           location_id: locationId,
           current_status: normalizedStatus,
@@ -256,7 +271,16 @@ router.post('/commit', async (req, res, next) => {
           quantity_on_hand: mapped.quantity_on_hand || mapped.quantity || mapped.QTY || 0,
           min_stock: mapped.min_stock || mapped.MIN || null,
           reorder_point: mapped.reorder_point || null,
-        });
+        };
+
+        if (isPersonnel) {
+          insertPayload.is_personnel = true;
+          insertPayload.employee_email = mapped.employee_email || null;
+          insertPayload.employee_position = mapped.employee_position || null;
+          insertPayload.employee_start_date = empStartDate;
+        }
+
+        await db('assets').insert(insertPayload);
 
         importedCount++;
       } catch (insertErr) {

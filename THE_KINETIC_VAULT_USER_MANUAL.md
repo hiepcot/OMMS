@@ -98,6 +98,7 @@ The Dashboard provides a high-level overview of your site's health:
 - Manage software licenses (Office 365, SAP, AutoCAD, etc.).
 - Track **Used vs. Total** seats.
 - **Compliance Score:** Visual indicator of over-subscription or unused licenses.
+- **Sync Assets:** If personnel counts appear incorrect, use the **Sync Assets** button in the Staff Roster tab to automatically pull employee data from the Assets list.
 
 ---
 

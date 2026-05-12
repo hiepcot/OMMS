@@ -12,10 +12,15 @@ export default function Users() {
   const { t } = useI18n();
   const [activeTab, setActiveTab] = useState('users');
   const [users, setUsers] = useState([]);
-  const [activeUsers, setActiveUsers] = useState([]);
+  const [emailList, setEmailList] = useState([]);
+  const [emailLoading, setEmailLoading] = useState(false);
+  const [emailPagination, setEmailPagination] = useState({ page: 1, total: 0, totalPages: 0 });
+  const [emailSearch, setEmailSearch] = useState('');
+  const [emailDept, setEmailDept] = useState('');
+  const [emailStatus, setEmailStatus] = useState('Active');
+
   const [departments, setDepartments] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [activeLoading, setActiveLoading] = useState(false);
   const [search, setSearch] = useState('');
   const [filterRole, setFilterRole] = useState('');
   const [filterDept, setFilterDept] = useState('');
@@ -24,9 +29,6 @@ export default function Users() {
   const [factories, setFactories] = useState([]);
   const [form, setForm] = useState({ name: '', email: '', role: 'User', department_id: '', factory_id: '', status: 'Active' });
   const [pagination, setPagination] = useState({ page: 1, total: 0, totalPages: 0 });
-  const [activePagination, setActivePagination] = useState({ page: 1, total: 0, totalPages: 0 });
-  const [activeSearch, setActiveSearch] = useState('');
-  const [activeDept, setActiveDept] = useState('');
 
   // ── Offboarding State
   const [offboardingUser, setOffboardingUser] = useState(null);
@@ -42,8 +44,8 @@ export default function Users() {
   }, [search, filterRole, filterDept, pagination.page]);
 
   useEffect(() => {
-    if (activeTab === 'active') loadActiveUsers();
-  }, [activeTab, activeSearch, activeDept, activePagination.page]);
+    if (activeTab === 'emails') loadEmailList();
+  }, [activeTab, emailSearch, emailDept, emailStatus, emailPagination.page]);
 
   async function loadFactories() {
     try { const d = await api.getFactories(); setFactories(Array.isArray(d) ? d : d.data || []); } catch {}
@@ -64,18 +66,18 @@ export default function Users() {
     } catch (err) { showToast(t.errors?.loadFailed + ': ' + err.message, 'error'); }
     finally { setLoading(false); }
   }
-  async function loadActiveUsers() {
+  async function loadEmailList() {
     try {
-      setActiveLoading(true);
-      const params = { page: activePagination.page, limit: 25, status: 'Active' };
-      if (activeSearch) params.search = activeSearch;
-      if (activeDept) params.department_id = activeDept;
-      const data = await api.getUserList(params);
-      // Only users with email (có email = có tài khoản hệ thống/O365)
-      setActiveUsers((data.data || []).filter(u => u.email));
-      if (data.pagination) setActivePagination(p => ({ ...p, ...data.pagination }));
-    } catch (err) { showToast('Lỗi tải danh sách: ' + err.message, 'error'); }
-    finally { setActiveLoading(false); }
+      setEmailLoading(true);
+      const params = { page: emailPagination.page, limit: 25, is_personnel: true };
+      if (emailStatus) params.status = emailStatus;
+      if (emailSearch) params.search = emailSearch;
+      if (emailDept) params.department_id = emailDept;
+      const data = await api.getAssets(params);
+      setEmailList(data.data || []);
+      if (data.pagination) setEmailPagination(p => ({ ...p, ...data.pagination }));
+    } catch (err) { showToast(t('common.error') + ': ' + err.message, 'error'); }
+    finally { setEmailLoading(false); }
   }
 
   function openCreate() {
@@ -91,41 +93,35 @@ export default function Users() {
   async function handleSubmit(e) {
     e.preventDefault();
     try {
-      if (editingUser) { await api.updateUser(editingUser.id, form); showToast(`Đã cập nhật ${form.name}`, 'success'); }
-      else { await api.createUser(form); showToast(`Đã tạo ${form.name}`, 'success'); }
+      if (editingUser) { 
+        await api.updateUser(editingUser.id, form); 
+        showToast(`✅ ${t('users.updated')}: ${form.name}`, 'success'); 
+      }
+      else { 
+        await api.createUser(form); 
+        showToast(`✅ ${t('users.created')}: ${form.name}`, 'success'); 
+      }
       setShowModal(false); loadUsers();
     } catch (err) { showToast(t.common?.error + ': ' + err.message, 'error'); }
   }
-  async function openOffboard(u) {
-    setOffboardingUser(u);
-    setOffboardLoading(true);
+
+  async function handleDeleteUser(u) {
+    if (!confirm(`${t('users.confirmDeactivate')} ${u.name}?`)) return;
     try {
-      const res = await api.getAssets({ assigned_user_id: u.id, limit: 100 });
-      setOffboardAssets(res.data || []);
+      await api.deleteUser(u.id);
+      showToast(`✅ ${t('users.deactivated')}: ${u.name}`, 'success');
+      loadUsers();
     } catch (err) {
-      showToast('Lỗi tải danh sách tài sản: ' + err.message, 'error');
-    } finally {
-      setOffboardLoading(false);
+      showToast(t.common?.error + ': ' + err.message, 'error');
     }
   }
 
-  async function confirmOffboard() {
-    try {
-      setOffboardLoading(true);
-      await api.deleteUser(offboardingUser.id);
-      showToast(`Đã hoàn tất Offboarding cho ${offboardingUser.name}`, 'success');
-      setOffboardingUser(null);
-      loadUsers();
-      if (activeTab === 'active') loadActiveUsers();
-    } catch (err) {
-      showToast(t.common?.error + ': ' + err.message, 'error');
-    } finally {
-      setOffboardLoading(false);
-    }
-  }
   async function handleResetPassword(u) {
-    if (!confirm(`Reset mật khẩu về "changeme" cho ${u.name}?`)) return;
-    try { await api.resetPassword(u.id); showToast(`Đã reset mật khẩu cho ${u.name}`, 'success'); }
+    if (!confirm(`${t('users.confirmReset')} ${u.name}?`)) return;
+    try { 
+      await api.resetPassword(u.id); 
+      showToast(`✅ ${t('users.resetDone')}: ${u.name}`, 'success'); 
+    }
     catch (err) { showToast(t.common?.error + ': ' + err.message, 'error'); }
   }
 
@@ -141,12 +137,12 @@ export default function Users() {
       <div className="page-header">
         <div className="page-header-actions">
           <div>
-            <h1>{activeTab==='users' ? (t.users?.title || 'User Management') : '👥 Active Users & Licenses'}</h1>
-            <p>{activeTab==='users' ? (t.users?.subtitle || 'Manage user accounts') : 'Danh sách nhân viên đang active — mỗi email = 1 license MS Office 365'}</p>
+            <h1>{activeTab==='users' ? t('users.title') : `📧 ${t('users.emailListTitle')}`}</h1>
+            <p>{activeTab==='users' ? t('users.subtitle') : t('users.emailListSubtitle')}</p>
           </div>
           {activeTab==='users' && (
             <button className="btn btn-primary" onClick={openCreate}>
-              <span className="material-symbols-outlined">person_add</span> {t.users?.addUser || 'Add User'}
+              <span className="material-symbols-outlined">person_add</span> {t('users.addUser')}
             </button>
           )}
         </div>
@@ -154,14 +150,14 @@ export default function Users() {
         <div style={{display:'flex',gap:8,marginTop:16}}>
           <button style={tabBtn('users')} onClick={()=>setActiveTab('users')}>
             <span className="material-symbols-outlined" style={{fontSize:16}}>manage_accounts</span>
-            Tất cả Users
+            {t('users.allUsers')}
           </button>
-          <button style={tabBtn('active')} onClick={()=>setActiveTab('active')}>
-            <span className="material-symbols-outlined" style={{fontSize:16}}>badge</span>
-            Active Users
+          <button style={tabBtn('emails')} onClick={()=>setActiveTab('emails')}>
+            <span className="material-symbols-outlined" style={{fontSize:16}}>mail</span>
+            {t('users.emailList')}
             <span style={{marginLeft:4,padding:'1px 7px',borderRadius:999,fontSize:'0.72rem',
-              background:activeTab==='active'?'rgba(255,255,255,0.25)':'var(--surface-container)',color:'inherit'}}>
-              {activeUsers.length || ''}
+              background:activeTab==='emails'?'rgba(255,255,255,0.25)':'var(--surface-container)',color:'inherit'}}>
+              {emailPagination.total || ''}
             </span>
           </button>
         </div>
@@ -174,14 +170,14 @@ export default function Users() {
           <div style={{ display: 'flex', gap: 12, marginBottom: 24, flexWrap: 'wrap' }}>
             <div className="search-bar" style={{ maxWidth: 300 }}>
               <span className="material-symbols-outlined icon">search</span>
-              <input placeholder={t.users?.search || 'Search...'} value={search} onChange={e => setSearch(e.target.value)} />
+              <input placeholder={t('users.search')} value={search} onChange={e => setSearch(e.target.value)} />
             </div>
             <select className="form-select" style={{ width: 'auto', minWidth: 140 }} value={filterRole} onChange={e => setFilterRole(e.target.value)}>
-              <option value="">{t.users?.allRoles || 'All Roles'}</option>
+              <option value="">{t('users.allRoles')}</option>
               {AVAILABLE_ROLES.map(r => <option key={r} value={r}>{r}</option>)}
             </select>
             <select className="form-select" style={{ width: 'auto', minWidth: 160 }} value={filterDept} onChange={e => setFilterDept(e.target.value)}>
-              <option value="">{t.users?.allDepts || 'All Departments'}</option>
+              <option value="">{t('users.allDepts')}</option>
               {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
             </select>
           </div>
@@ -190,17 +186,17 @@ export default function Users() {
             <div className="data-table-wrapper">
               <table className="data-table">
                 <thead><tr>
-                  <th>{t.users?.user || 'User'}</th>
-                  <th>{t.users?.email || 'Email'}</th>
-                  <th>{t.users?.role || 'Role'}</th>
-                  <th>{t.users?.department || 'Department'}</th>
+                  <th>{t('users.user')}</th>
+                  <th>{t('users.email')}</th>
+                  <th>{t('users.role')}</th>
+                  <th>{t('users.department')}</th>
                   {currentUser?.role === 'SuperAdmin' && <th>Factory</th>}
-                  <th>{t.users?.status || 'Status'}</th>
-                  <th style={{ textAlign: 'right' }}>{t.users?.actions || 'Actions'}</th>
+                  <th>{t('users.status')}</th>
+                  <th style={{ textAlign: 'right' }}>{t('users.actions')}</th>
                 </tr></thead>
                 <tbody>
                   {users.length === 0
-                    ? <tr><td colSpan={6} style={{ textAlign: 'center', padding: 40 }}>{t.users?.noUsers || 'No users'}</td></tr>
+                    ? <tr><td colSpan={6} style={{ textAlign: 'center', padding: 40 }}>{t('users.noUsers')}</td></tr>
                     : users.map(u => (
                       <tr key={u.id}>
                         <td>
@@ -217,10 +213,10 @@ export default function Users() {
                         {currentUser?.role === 'SuperAdmin' && <td>{u.factory_name || '—'}</td>}
                         <td><span className={`badge ${u.status==='Active'?'badge-active':'badge-scrap'}`}>{u.status||'Active'}</span></td>
                         <td style={{ textAlign: 'right' }}>
-                          <button className="btn btn-ghost btn-sm" onClick={() => openEdit(u)} title="Chỉnh sửa"><span className="material-symbols-outlined" style={{ fontSize: 18 }}>edit</span></button>
-                          <button className="btn btn-ghost btn-sm" onClick={() => handleResetPassword(u)} title="Reset password"><span className="material-symbols-outlined" style={{ fontSize: 18 }}>lock_reset</span></button>
+                          <button className="btn btn-ghost btn-sm" onClick={() => openEdit(u)} title={t('users.editTitle')}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>edit</span></button>
+                          <button className="btn btn-ghost btn-sm" onClick={() => handleResetPassword(u)} title={t('users.resetPass')}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>lock_reset</span></button>
                           {u.id !== currentUser?.id && (
-                            <button className="btn btn-ghost btn-sm" onClick={() => openOffboard(u)} title="Offboard (Vô hiệu hóa & Thu hồi)" style={{ color: 'var(--tertiary)' }}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>person_off</span></button>
+                            <button className="btn btn-ghost btn-sm" onClick={() => handleDeleteUser(u)} title={t('users.deactivateTitle')} style={{ color: 'var(--error)' }}><span className="material-symbols-outlined" style={{ fontSize: 18 }}>person_off</span></button>
                           )}
                         </td>
                       </tr>
@@ -233,119 +229,90 @@ export default function Users() {
           {pagination.totalPages > 1 && (
             <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginTop: 24 }}>
               <button className="btn btn-ghost btn-sm" disabled={pagination.page <= 1} onClick={() => setPagination(p => ({ ...p, page: p.page - 1 }))}><span className="material-symbols-outlined">chevron_left</span></button>
-              <span style={{ display: 'flex', alignItems: 'center', fontSize: '0.875rem', color: 'var(--on-surface-variant)' }}>Trang {pagination.page} / {pagination.totalPages}</span>
+              <span style={{ display: 'flex', alignItems: 'center', fontSize: '0.875rem', color: 'var(--on-surface-variant)' }}>{t('users.page')} {pagination.page} / {pagination.totalPages}</span>
               <button className="btn btn-ghost btn-sm" disabled={pagination.page >= pagination.totalPages} onClick={() => setPagination(p => ({ ...p, page: p.page + 1 }))}><span className="material-symbols-outlined">chevron_right</span></button>
             </div>
           )}
         </div>
       )}
 
-      {/* ═══ TAB: ACTIVE USERS (có email = có tài khoản + O365) ═══ */}
-      {activeTab==='active' && (
+      {/* ═══ TAB: EMAIL LIST (PERSONNEL) ═══ */}
+      {activeTab==='emails' && (
         <div>
-          {/* Stats bar */}
-          <div className="stats-grid" style={{gridTemplateColumns:'repeat(3,1fr)',marginBottom:20}}>
-            {[
-              { label:'Active Users', value:activeUsers.length, color:'#4edea3', icon:'group' },
-              { label:'MS Office 365', value:activeUsers.length, color:'#60a5fa', icon:'mail' },
-              { label:'Hạn đến 31/12/'+ new Date().getFullYear(), value: activeUsers.length + ' licenses', color:'#fbbf24', icon:'event' },
-            ].map(s=>(
-              <div key={s.label} className="stat-card">
-                <div style={{display:'flex',justifyContent:'space-between',alignItems:'center'}}>
-                  <div>
-                    <div className="stat-label">{s.label}</div>
-                    <div className="stat-value" style={{color:s.color,fontSize:'1.5rem'}}>{s.value}</div>
-                  </div>
-                  <span className="material-symbols-outlined" style={{fontSize:28,color:s.color,opacity:0.6}}>{s.icon}</span>
-                </div>
-              </div>
-            ))}
-          </div>
-
           {/* Filters */}
           <div style={{display:'flex',gap:12,marginBottom:20,flexWrap:'wrap'}}>
             <div className="search-bar" style={{maxWidth:300}}>
               <span className="material-symbols-outlined icon">search</span>
-              <input placeholder="Tìm theo tên hoặc email..." value={activeSearch} onChange={e=>{setActiveSearch(e.target.value);setActivePagination(p=>({...p,page:1}))}} />
+              <input placeholder={t('users.searchEmail')} value={emailSearch} onChange={e=>{setEmailSearch(e.target.value);setEmailPagination(p=>({...p,page:1}))}} />
             </div>
-            <select className="form-select" style={{width:'auto',minWidth:160}} value={activeDept} onChange={e=>{setActiveDept(e.target.value);setActivePagination(p=>({...p,page:1}))}}>
-              <option value="">Tất cả phòng ban</option>
+            <select className="form-select" style={{width:'auto',minWidth:140}} value={emailStatus} onChange={e=>{setEmailStatus(e.target.value);setEmailPagination(p=>({...p,page:1}))}}>
+              <option value="">{t('users.allStatuses')}</option>
+              <option value="Active">Active</option>
+              <option value="Inactive">Inactive</option>
+              <option value="Terminated">Terminated</option>
+            </select>
+            <select className="form-select" style={{width:'auto',minWidth:160}} value={emailDept} onChange={e=>{setEmailDept(e.target.value);setEmailPagination(p=>({...p,page:1}))}}>
+              <option value="">{t('users.allDepts')}</option>
               {departments.map(d=><option key={d.id} value={d.id}>{d.name}</option>)}
             </select>
-            <button className="btn btn-secondary btn-sm" onClick={loadActiveUsers} style={{marginLeft:'auto'}}>
-              <span className="material-symbols-outlined icon-sm">refresh</span> Làm mới
+            <button className="btn btn-secondary btn-sm" onClick={loadEmailList} style={{marginLeft:'auto'}}>
+              <span className="material-symbols-outlined icon-sm">refresh</span>
             </button>
           </div>
 
-          {activeLoading ? <div className="loading-center"><div className="spinner"/></div> : activeUsers.length===0 ? (
-            <div style={{textAlign:'center',padding:'60px 0',color:'var(--text-muted)'}}>
-              <span className="material-symbols-outlined" style={{fontSize:48,display:'block',marginBottom:12,opacity:0.3}}>group</span>
-              <p>Chưa có Active User nào có email</p>
-              <p style={{fontSize:'0.82rem',opacity:0.7}}>Hoàn thành Onboarding để tự động thêm nhân viên vào đây</p>
-            </div>
-          ) : (
+          {emailLoading ? <div className="loading-center"><div className="spinner" /></div> : (
             <div className="data-table-wrapper">
               <table className="data-table">
                 <thead><tr>
-                  <th>Nhân viên</th>
-                  <th>Email / Tài khoản</th>
-                  <th>Phòng ban</th>
-                  <th>Role</th>
-                  <th style={{textAlign:'center'}}>
-                    <span style={{display:'inline-flex',alignItems:'center',gap:4}}>
-                      <span className="material-symbols-outlined" style={{fontSize:14,color:'#60a5fa'}}>mail</span>
-                      MS Office 365
-                    </span>
-                  </th>
-                  <th>Trạng thái</th>
-                  <th style={{textAlign:'right'}}>Thao tác</th>
+                  <th>{t('users.employee')}</th>
+                  <th>{t('users.email')}</th>
+                  <th>{t('users.department')}</th>
+                  <th>{t('users.position')}</th>
+                  <th style={{textAlign:'center'}}>O365 License</th>
+                  <th>{t('users.status')}</th>
+                  <th style={{textAlign:'right'}}>{t('users.actions')}</th>
                 </tr></thead>
                 <tbody>
-                  {activeUsers.map(u => (
+                  {emailList.length === 0 ? <tr><td colSpan={7} style={{textAlign:'center',padding:40}}>{t('users.noData')}</td></tr> : emailList.map(u => (
                     <tr key={u.id}>
                       <td>
                         <div style={{display:'flex',alignItems:'center',gap:10}}>
                           <div style={{width:34,height:34,borderRadius:'50%',flexShrink:0,background:'linear-gradient(135deg,#4edea3,#60a5fa)',display:'flex',alignItems:'center',justifyContent:'center',fontSize:'0.8rem',fontWeight:700,color:'#fff'}}>
-                            {u.name?.charAt(0)||'U'}
+                            {u.name?.charAt(0)||'E'}
                           </div>
                           <div>
                             <div style={{fontWeight:600}}>{u.name}</div>
-                            <div style={{fontSize:'0.72rem',color:'var(--text-muted)'}}>Tham gia: {new Date(u.created_at).toLocaleDateString('vi-VN')}</div>
+                            <div style={{fontSize:'0.72rem',color:'var(--text-muted)'}}>{t('users.joinDate')}: {new Date(u.employee_start_date || u.created_at).toLocaleDateString(t('common.locale'))}</div>
                           </div>
                         </div>
                       </td>
                       <td>
-                        <div className="mono" style={{fontSize:'0.82rem',color:'var(--primary)'}}>{u.email}</div>
+                        <div className="mono" style={{fontSize:'0.82rem',color:'var(--primary)'}}>{u.employee_email || <span style={{color:'var(--outline)'}}>—</span>}</div>
                       </td>
                       <td>{u.department_name||<span style={{color:'var(--outline)'}}>—</span>}</td>
-                      <td><span className={`badge ${u.role==='SuperAdmin'?'badge-active':u.role==='Admin'?'badge-in-progress':u.role==='SuperUser'?'badge-maintenance':'badge-storage'}`}>{u.role}</span></td>
+                      <td><span className="badge badge-storage">{u.employee_position || '—'}</span></td>
                       <td style={{textAlign:'center'}}>
-                        {u.email ? (
-                          <div>
-                            <span style={{display:'inline-flex',alignItems:'center',gap:4,fontSize:'0.72rem',padding:'3px 10px',borderRadius:999,background:'rgba(96,165,250,0.1)',color:'#60a5fa',fontWeight:600}}>
-                              <span className="material-symbols-outlined" style={{fontSize:12}}>check_circle</span>
-                              O365 Active
-                            </span>
-                            <div style={{fontSize:'0.65rem',color:'var(--text-muted)',marginTop:2}}>
-                              Hạn: 31/12/{new Date().getFullYear()}
-                            </div>
-                          </div>
+                        {u.employee_email ? (
+                          <span style={{display:'inline-flex',alignItems:'center',gap:4,fontSize:'0.72rem',padding:'3px 10px',borderRadius:999,background:'rgba(96,165,250,0.1)',color:'#60a5fa',fontWeight:600}}>
+                            <span className="material-symbols-outlined" style={{fontSize:12}}>check_circle</span> Yes
+                          </span>
                         ) : <span style={{color:'var(--outline)'}}>—</span>}
                       </td>
-                      <td><span className="badge badge-active">Active</span></td>
+                      <td><span className={`badge ${u.current_status==='Active'?'badge-active':u.current_status==='Inactive'?'badge-maintenance':'badge-scrap'}`}>{u.current_status}</span></td>
                       <td style={{textAlign:'right'}}>
-                        <button className="btn btn-ghost btn-sm" onClick={()=>openEdit(u)} title="Chỉnh sửa"><span className="material-symbols-outlined" style={{fontSize:18}}>edit</span></button>
-                        <button className="btn btn-ghost btn-sm" onClick={()=>handleResetPassword(u)} title="Reset mật khẩu"><span className="material-symbols-outlined" style={{fontSize:18}}>lock_reset</span></button>
-                        {u.id !== currentUser?.id && (
-                          <button className="btn btn-ghost btn-sm" onClick={()=>openOffboard(u)} title="Offboard (Vô hiệu hóa & Thu hồi)" style={{color:'var(--tertiary)'}}>
-                            <span className="material-symbols-outlined" style={{fontSize:18}}>person_off</span>
-                          </button>
-                        )}
+                        <button className="btn btn-ghost btn-sm" onClick={()=>window.location.href=`/assets/${u.id}`} title={t('users.details')}><span className="material-symbols-outlined" style={{fontSize:18}}>open_in_new</span></button>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+            </div>
+          )}
+          {emailPagination.totalPages > 1 && (
+            <div style={{ display: 'flex', justifyContent: 'center', gap: 8, marginTop: 24 }}>
+              <button className="btn btn-ghost btn-sm" disabled={emailPagination.page <= 1} onClick={() => setEmailPagination(p => ({ ...p, page: p.page - 1 }))}><span className="material-symbols-outlined">chevron_left</span></button>
+              <span style={{ display: 'flex', alignItems: 'center', fontSize: '0.875rem', color: 'var(--on-surface-variant)' }}>{t('users.page')} {emailPagination.page} / {emailPagination.totalPages}</span>
+              <button className="btn btn-ghost btn-sm" disabled={emailPagination.page >= emailPagination.totalPages} onClick={() => setEmailPagination(p => ({ ...p, page: p.page + 1 }))}><span className="material-symbols-outlined">chevron_right</span></button>
             </div>
           )}
         </div>
@@ -356,15 +323,15 @@ export default function Users() {
         <div className="modal-overlay" onClick={() => setShowModal(false)}>
           <div className="modal" onClick={e => e.stopPropagation()}>
             <h3 style={{ fontFamily: 'var(--font-display)', fontSize: '1.125rem', marginBottom: 24 }}>
-              {editingUser ? 'Cập nhật User' : 'Tạo User mới'}
+              {editingUser ? t('users.updateUser') : t('users.createUser')}
             </h3>
             <form onSubmit={handleSubmit}>
               <div className="form-group">
-                <label className="form-label">Họ và tên</label>
+                <label className="form-label">{t('users.fullName')}</label>
                 <input className="form-input" required value={form.name} onChange={e => setForm({ ...form, name: e.target.value })} />
               </div>
               <div className="form-group">
-                <label className="form-label">Email</label>
+                <label className="form-label">{t('users.email')}</label>
                 <input className="form-input" type="email" required value={form.email} onChange={e => setForm({ ...form, email: e.target.value })} disabled={!!editingUser} />
               </div>
               <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 16 }}>
@@ -375,9 +342,9 @@ export default function Users() {
                   </select>
                 </div>
                 <div className="form-group">
-                  <label className="form-label">Phòng ban</label>
+                  <label className="form-label">{t('users.department')}</label>
                   <select className="form-select" value={form.department_id} onChange={e => setForm({ ...form, department_id: e.target.value })}>
-                    <option value="">— Chọn —</option>
+                    <option value="">{t('users.select')}</option>
                     {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
                   </select>
                 </div>
@@ -393,7 +360,7 @@ export default function Users() {
                   </div>
                 )}
                 <div className="form-group">
-                  <label className="form-label">Trạng thái</label>
+                  <label className="form-label">{t('users.status')}</label>
                   <select className="form-select" value={form.status} onChange={e => setForm({ ...form, status: e.target.value })}>
                     <option value="Active">Active</option>
                     <option value="Inactive">Inactive</option>
@@ -403,87 +370,15 @@ export default function Users() {
               {!editingUser && (
                 <div className="info-card" style={{ background: 'rgba(78,222,163,0.06)', marginBottom: 16 }}>
                   <p style={{ fontSize: '0.8125rem', color: 'var(--on-surface-variant)' }}>
-                    <span className="material-symbols-outlined" style={{ fontSize: 14, verticalAlign: 'middle' }}>info</span> Mật khẩu mặc định: <strong>changeme</strong>
+                    <span className="material-symbols-outlined" style={{ fontSize: 14, verticalAlign: 'middle' }}>info</span> {t('users.defaultPass')}: <strong>changeme</strong>
                   </p>
                 </div>
               )}
               <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
-                <button type="button" className="btn btn-secondary" onClick={() => setShowModal(false)}>Hủy</button>
-                <button type="submit" className="btn btn-primary">{editingUser ? 'Cập nhật' : 'Tạo'}</button>
+                <button type="button" className="btn btn-secondary" onClick={() => setShowModal(false)}>{t('users.cancel')}</button>
+                <button type="submit" className="btn btn-primary">{editingUser ? t('users.update') : t('users.create')}</button>
               </div>
             </form>
-          </div>
-        </div>
-      )}
-      {/* ═══ OFFBOARDING MODAL ═══ */}
-      {offboardingUser && (
-        <div className="modal-overlay" onClick={() => !offboardLoading && setOffboardingUser(null)}>
-          <div className="modal-content" onClick={e => e.stopPropagation()} style={{ maxWidth: 600 }}>
-            <div className="modal-header">
-              <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                <span className="material-symbols-outlined" style={{ color: 'var(--error)' }}>person_off</span>
-                <h3>Offboarding: {offboardingUser.name}</h3>
-              </div>
-              <button className="btn btn-ghost" onClick={() => setOffboardingUser(null)} disabled={offboardLoading}>
-                <span className="material-symbols-outlined">close</span>
-              </button>
-            </div>
-            
-            <div className="modal-body" style={{ padding: '24px' }}>
-              <div style={{ marginBottom: 16, padding: 16, background: 'rgba(248,113,113,0.08)', borderRadius: 8, border: '1px solid rgba(248,113,113,0.2)' }}>
-                <div style={{ display: 'flex', gap: 8, color: 'var(--error)' }}>
-                  <span className="material-symbols-outlined">warning</span>
-                  <strong>Lưu ý quan trọng</strong>
-                </div>
-                <div style={{ marginTop: 8, fontSize: '0.875rem', color: 'var(--on-surface-variant)' }}>
-                  Hành động này sẽ thu hồi toàn bộ tài sản và License của nhân viên. Cụ thể:
-                  <ul style={{ paddingLeft: 20, marginTop: 8, lineHeight: 1.6 }}>
-                    <li>Thu hồi <strong>{offboardAssets.length}</strong> thiết bị về kho IT (trạng thái: In Storage).</li>
-                    {offboardingUser.email && (
-                      <li>Hủy 1 License MS Office 365 (thu hồi email {offboardingUser.email}).</li>
-                    )}
-                    <li>Vô hiệu hóa tài khoản đăng nhập của nhân viên này trên toàn hệ thống.</li>
-                  </ul>
-                </div>
-              </div>
-
-              <h4 style={{ marginBottom: 8, fontSize: '0.9375rem' }}>Danh sách thiết bị sẽ thu hồi</h4>
-              {offboardLoading ? <div className="spinner-sm" style={{ margin: '20px auto' }} /> : (
-                offboardAssets.length > 0 ? (
-                  <div style={{ maxHeight: 200, overflowY: 'auto', border: '1px solid var(--surface-container-highest)', borderRadius: 8 }}>
-                    <table className="data-table">
-                      <thead>
-                        <tr>
-                          <th>Thiết bị</th>
-                          <th>Tag</th>
-                          <th>Danh mục</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {offboardAssets.map(a => (
-                          <tr key={a.id}>
-                            <td style={{ fontWeight: 500 }}>{a.name}</td>
-                            <td className="mono" style={{ fontSize: '0.8125rem' }}>{a.asset_tag}</td>
-                            <td style={{ fontSize: '0.8125rem', color: 'var(--on-surface-variant)' }}>{a.category_name}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                ) : (
-                  <div style={{ padding: 20, textAlign: 'center', background: 'var(--surface-container)', borderRadius: 8, fontSize: '0.875rem', color: 'var(--on-surface-variant)' }}>
-                    Nhân viên này hiện không giữ thiết bị nào.
-                  </div>
-                )
-              )}
-
-              <div style={{ marginTop: 24, display: 'flex', justifyContent: 'flex-end', gap: 12 }}>
-                <button className="btn btn-secondary" onClick={() => setOffboardingUser(null)} disabled={offboardLoading}>Hủy bỏ</button>
-                <button className="btn btn-primary" style={{ background: 'var(--error)', borderColor: 'var(--error)' }} onClick={confirmOffboard} disabled={offboardLoading}>
-                  {offboardLoading ? <div className="spinner-sm" /> : <><span className="material-symbols-outlined icon-sm">person_off</span> Xác nhận Offboard</>}
-                </button>
-              </div>
-            </div>
           </div>
         </div>
       )}

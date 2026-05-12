@@ -17,10 +17,10 @@ function applyRbacFilter(query, user, assetTableAlias = 'assets') {
 // GET /api/dashboard/stats
 router.get('/stats', async (req, res, next) => {
   try {
-    const [totalAssets] = await applyRbacFilter(factoryScope(db('assets'), req).whereNull('deleted_at'), req.user).count('id as count');
-    const [totalValue] = await applyRbacFilter(factoryScope(db('assets'), req).whereNull('deleted_at'), req.user).sum('purchase_cost as total');
-    const [activeDevices] = await applyRbacFilter(factoryScope(db('assets'), req).where({ current_status: 'Active' }).whereNull('deleted_at'), req.user).count('id as count');
-    const [toReplace] = await applyRbacFilter(factoryScope(db('assets'), req).where({ current_status: 'Wait Scrap' }).whereNull('deleted_at'), req.user).count('id as count');
+    const [totalAssets] = await applyRbacFilter(factoryScope(db('assets'), req).where({ is_personnel: false }).whereNull('deleted_at'), req.user).count('id as count');
+    const [totalValue] = await applyRbacFilter(factoryScope(db('assets'), req).where({ is_personnel: false }).whereNull('deleted_at'), req.user).sum('purchase_cost as total');
+    const [activeDevices] = await applyRbacFilter(factoryScope(db('assets'), req).where({ current_status: 'Active', is_personnel: false }).whereNull('deleted_at'), req.user).count('id as count');
+    const [toReplace] = await applyRbacFilter(factoryScope(db('assets'), req).where({ current_status: 'Wait Scrap', is_personnel: false }).whereNull('deleted_at'), req.user).count('id as count');
 
     const total = parseInt(totalAssets.count);
     const active = parseInt(activeDevices.count);
@@ -42,6 +42,7 @@ router.get('/distribution', async (req, res, next) => {
       .count('assets.id as count')
       .leftJoin('departments', 'assets.department_id', 'departments.id')
       .whereNull('assets.deleted_at')
+      .where('assets.is_personnel', false)
       .groupBy('departments.name', 'departments.id')
       .orderBy('count', 'desc');
 
@@ -68,6 +69,7 @@ router.get('/alerts', async (req, res, next) => {
       .select('assets.*', 'asset_categories.name as category_name', 'asset_categories.default_eol_years')
       .join('asset_categories', 'assets.category_id', 'asset_categories.id')
       .whereNull('assets.deleted_at')
+      .where('assets.is_personnel', false)
       .whereRaw(`assets.start_using_date + (asset_categories.default_eol_years || ' years')::interval < NOW() + interval '30 days'`)
       .where('assets.current_status', '!=', 'Decommissioned')
       .limit(10);
@@ -75,7 +77,7 @@ router.get('/alerts', async (req, res, next) => {
     // Maintenance alerts
     const maintenanceAssets = await factoryScope(db('assets'), req, 'assets')
       .select('assets.name', 'assets.asset_tag', 'assets.details')
-      .where({ current_status: 'Maintenance' })
+      .where({ current_status: 'Maintenance', is_personnel: false })
       .whereNull('deleted_at')
       .limit(5);
 
@@ -149,6 +151,7 @@ router.get('/category-stats', async (req, res, next) => {
       .sum('assets.purchase_cost as total_value')
       .join('asset_categories', 'assets.category_id', 'asset_categories.id')
       .whereNull('assets.deleted_at')
+      .where('assets.is_personnel', false)
       .groupBy('asset_categories.name', 'asset_categories.id', 'asset_categories.icon')
       .orderBy('count', 'desc');
 

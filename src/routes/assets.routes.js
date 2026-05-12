@@ -13,7 +13,7 @@ router.get('/', async (req, res, next) => {
   try {
     const { page, limit, offset } = parsePagination(req.query);
     const { show_decommissioned } = req.query;
-    const { search, category_id, status, department_id, sort_by, sort_dir } = req.query;
+    const { search, category_id, status, department_id, sort_by, sort_dir, is_personnel } = req.query;
 
     let query = factoryScope(db('assets'), req, 'assets')
       .select(
@@ -21,7 +21,7 @@ router.get('/', async (req, res, next) => {
         'asset_categories.name as category_name',
         'asset_categories.icon as category_icon',
         'users.name as assigned_user_name',
-        'departments.name as department_name',
+        db.raw(`COALESCE(departments.name, assets.details->>'hr_department') as department_name`),
         'locations.name as location_name'
       )
       .leftJoin('asset_categories', 'assets.category_id', 'asset_categories.id')
@@ -53,6 +53,7 @@ router.get('/', async (req, res, next) => {
     if (category_id) query = query.where('assets.category_id', category_id);
     if (status) query = query.where('assets.current_status', status);
     if (department_id) query = query.where('assets.department_id', department_id);
+    if (is_personnel !== undefined) query = query.where('assets.is_personnel', is_personnel === 'true');
 
     // Count total
     const countQuery = query.clone();
@@ -91,7 +92,7 @@ router.get('/:id', async (req, res, next) => {
         'asset_categories.schema_template',
         'users.name as assigned_user_name',
         'users.email as assigned_user_email',
-        'departments.name as department_name',
+        db.raw(`COALESCE(departments.name, assets.details->>'hr_department') as department_name`),
         'locations.name as location_name'
       )
       .leftJoin('asset_categories', 'assets.category_id', 'asset_categories.id')
@@ -221,9 +222,102 @@ router.put('/:id', authorize('SuperAdmin', 'Admin', 'SuperUser'), async (req, re
   } catch (err) { next(err); }
 });
 
-// DELETE /api/assets/:id — DECOMMISSION (Soft Delete)
-// Moves asset to Decommissioned status, preserves all history & audit trail
-// Decommissioned assets CANNOT be deleted manually — auto-purge after 10 years
+// POST /api/assets/:id/offboard — PERSONNEL OFFBOARDING
+router.post('/:id/offboard', authorize('SuperAdmin', 'Admin'), async (req, res, next) => {
+  const trx = await db.transaction();
+  try {
+    const personnelId = req.params.id;
+    const personnel = await factoryScope(db('assets').transacting(trx), req)
+      .where({ id: personnelId, is_personnel: true })
+      .first();
+
+    if (!personnel) {
+      await trx.rollback();
+      return res.status(404).json({ error: 'Personnel asset not found' });
+    }
+    if (personnel.current_status === 'Terminated') {
+      await trx.rollback();
+      return res.status(400).json({ error: 'This personnel is already terminated' });
+    }
+
+    const email = personnel.employee_email;
+
+    // 1 & 3. Handle Login Account & Assigned Assets
+    let recoveredCount = 0;
+    if (email) {
+      const sysUser = await db('users').transacting(trx).where({ email }).whereNull('deleted_at').first();
+      if (sysUser) {
+        // Prevent self-offboarding
+        if (sysUser.id === req.user.id) {
+          await trx.rollback();
+          return res.status(400).json({ error: 'Cannot offboard yourself' });
+        }
+
+        // Recover assets assigned to this user
+        const assignedAssets = await factoryScope(db('assets').transacting(trx), req)
+          .where({ assigned_user_id: sysUser.id })
+          .whereNull('deleted_at');
+
+        if (assignedAssets.length > 0) {
+          await factoryScope(db('assets').transacting(trx), req)
+            .where({ assigned_user_id: sysUser.id })
+            .update({ assigned_user_id: null, current_status: 'In Storage' });
+
+          const auditLogs = assignedAssets.map(a => ({
+            user_id: req.user.id,
+            action: 'CHECKIN',
+            entity_type: 'asset',
+            entity_id: a.id,
+            old_values: JSON.stringify({ assigned_user_id: sysUser.id, current_status: a.current_status }),
+            new_values: JSON.stringify({ assigned_user_id: null, current_status: 'In Storage' }),
+            factory_id: req.factoryId
+          }));
+          await db('audit_logs').transacting(trx).insert(auditLogs);
+          recoveredCount = assignedAssets.length;
+        }
+
+        // Deactivate system user
+        await db('users').transacting(trx)
+          .where({ id: sysUser.id })
+          .update({ deleted_at: new Date(), status: 'Inactive' });
+      }
+    }
+
+    // 2. Decrement Microsoft 365 License
+    const o365Pool = await db('assets').transacting(trx)
+      .join('asset_categories', 'assets.category_id', 'asset_categories.id')
+      .where('assets.name', 'ilike', '%Microsoft 365%')
+      .andWhere('assets.factory_id', req.factoryId)
+      .whereNull('assets.deleted_at')
+      .first('assets.id', 'assets.quantity_assigned');
+
+    if (o365Pool && o365Pool.quantity_assigned > 0) {
+      await db('assets').transacting(trx)
+        .where({ id: o365Pool.id })
+        .update({ quantity_assigned: db.raw('quantity_assigned - 1') });
+    }
+
+    // 4. Terminate Personnel Asset
+    const [updatedPersonnel] = await factoryScope(db('assets').transacting(trx), req)
+      .where({ id: personnelId })
+      .update({
+        current_status: 'Terminated',
+        employee_end_date: new Date().toISOString().split('T')[0],
+        notes: db.raw(`COALESCE(notes,'') || '\n[Offboarded via System on ${new Date().toISOString().split('T')[0]}]'`)
+      })
+      .returning('*');
+
+    await trx.commit();
+    res.json({ message: 'Personnel offboarded successfully', assets_recovered: recoveredCount, personnel: updatedPersonnel });
+  } catch (err) {
+    await trx.rollback();
+    next(err);
+  }
+});
+
+// DELETE /api/assets/:id — 2-STEP DECOMMISSION FLOW
+// Step 1: Any status → Wait Scrap (staging)
+// Step 2: Wait Scrap → Decommissioned (soft-delete with deleted_at)
 router.delete('/:id', authorize('SuperAdmin', 'Admin', 'SuperUser'), async (req, res, next) => {
   try {
     const existing = await factoryScope(db('assets'), req).where({ id: req.params.id }).first();
@@ -236,24 +330,54 @@ router.delete('/:id', authorize('SuperAdmin', 'Admin', 'SuperUser'), async (req,
       });
     }
 
+    // ── STEP 2: Wait Scrap → Decommissioned (full soft-delete) ───────────────
+    if (existing.current_status === 'Wait Scrap') {
+      await factoryScope(db('assets'), req)
+        .where({ id: req.params.id })
+        .update({
+          deleted_at: new Date(),
+          current_status: 'Decommissioned',
+          assigned_user_id: null,
+        });
+
+      await logAudit({
+        userId: req.user?.id,
+        action: 'DECOMMISSION',
+        entityType: 'asset',
+        entityId: req.params.id,
+        oldValues: { name: existing.name, current_status: 'Wait Scrap' },
+        newValues: { current_status: 'Decommissioned', decommissioned_at: new Date().toISOString() },
+      });
+
+      return res.json({
+        message: 'Asset decommissioned permanently',
+        step: 'decommissioned',
+        id: req.params.id,
+        name: existing.name,
+        asset_tag: existing.asset_tag,
+      });
+    }
+
+    // ── STEP 1: Any other status → Wait Scrap ────────────────────────────────
     await factoryScope(db('assets'), req)
       .where({ id: req.params.id })
       .update({
-        deleted_at: new Date(),
-        current_status: 'Decommissioned',
+        current_status: 'Wait Scrap',
+        assigned_user_id: null,
       });
 
     await logAudit({
       userId: req.user?.id,
-      action: 'DECOMMISSION',
+      action: 'UPDATE',
       entityType: 'asset',
       entityId: req.params.id,
-      oldValues: { name: existing.name, asset_tag: existing.asset_tag, current_status: existing.current_status },
-      newValues: { current_status: 'Decommissioned', decommissioned_at: new Date().toISOString() },
+      oldValues: { name: existing.name, current_status: existing.current_status },
+      newValues: { current_status: 'Wait Scrap' },
     });
 
     res.json({
-      message: 'Asset decommissioned successfully',
+      message: 'Asset moved to Wait Scrap. Confirm again to permanently decommission.',
+      step: 'wait_scrap',
       id: req.params.id,
       name: existing.name,
       asset_tag: existing.asset_tag,

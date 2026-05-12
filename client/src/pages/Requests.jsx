@@ -221,7 +221,7 @@ export default function Requests() {
                   <div key={req.id} onClick={()=>setObSelected(req)} style={{background:'var(--surface-1)',border:'1px solid var(--border)',borderRadius:12,padding:20,display:'flex',flexDirection:'column',gap:12,cursor:'pointer',borderLeft:`4px solid ${color}`}}>
                     <div style={{display:'flex',justifyContent:'space-between',alignItems:'flex-start'}}>
                       <div style={{fontWeight:600,fontSize:'1rem'}}>{req.full_name}</div>
-                      <span style={{fontSize:'0.7rem',padding:'2px 8px',borderRadius:999,background:`${color}15`,color,fontWeight:600}}>{req.status}</span>
+                      <span style={{fontSize:'0.7rem',padding:'2px 8px',borderRadius:999,background:`${color}15`,color,fontWeight:600}}>{t('employee.statusLabels.' + req.status) || req.status}</span>
                     </div>
                     <div style={{fontSize:'0.82rem',color:'var(--on-surface-variant)'}}>
                       <div style={{marginBottom:4}}>💼 <strong>{req.position}</strong> — {req.department_name}</div>
@@ -287,7 +287,7 @@ export default function Requests() {
             <div className="modal-overlay" onClick={()=>setObSelected(null)}>
               <div className="modal-container" onClick={e=>e.stopPropagation()} style={{maxWidth:560}}>
                 <div className="modal-header">
-                  <div><div className="modal-title">{obSelected.full_name}</div><div className="modal-subtitle">Onboarding — {obSelected.status}</div></div>
+                  <div><div className="modal-title">{obSelected.full_name}</div><div className="modal-subtitle">Onboarding — {t('employee.statusLabels.' + obSelected.status) || obSelected.status}</div></div>
                   <button className="modal-close" onClick={()=>setObSelected(null)}><span className="material-symbols-outlined">close</span></button>
                 </div>
                 <div className="modal-body">
@@ -521,12 +521,12 @@ export default function Requests() {
                 {['Repair','Replace'].includes(form.type) ? (
                   <div style={{ padding:'10px 14px', borderRadius:8, background:'rgba(96,165,250,0.07)', border:'1px solid rgba(96,165,250,0.25)', fontSize:'0.82rem', color:'#60a5fa', display:'flex', alignItems:'flex-start', gap:8 }}>
                     <span className="material-symbols-outlined" style={{ fontSize:18, flexShrink:0, marginTop:1 }}>bolt</span>
-                    <span>Yêu cầu <strong>{form.type}</strong> sẽ được chuyển thẳng đến <strong>phòng IT</strong> để xử lý ngay — không cần chờ duyệt phòng ban.</span>
+                    <span>{t('requests.type')} <strong>{form.type}</strong> {t('requests.repairReplaceNote')}</span>
                   </div>
                 ) : (
                   <div style={{ padding:'10px 14px', borderRadius:8, background:'rgba(78,222,163,0.07)', border:'1px solid rgba(78,222,163,0.2)', fontSize:'0.82rem', color:'var(--text-muted)', display:'flex', alignItems:'flex-start', gap:8 }}>
                     <span className="material-symbols-outlined" style={{ fontSize:18, flexShrink:0, marginTop:1 }}>info</span>
-                    <span>Yêu cầu sẽ gửi đến Trưởng phòng <strong>{user?.department_name || 'của bạn'}</strong> để phê duyệt trước khi chuyển IT.</span>
+                    <span>{t('requests.deptApprovalNote1')} <strong>{user?.department_name || t('requests.yourDept')}</strong> {t('requests.deptApprovalNote2')}</span>
                   </div>
                 )}
               </div>
@@ -584,7 +584,7 @@ export default function Requests() {
                           {w.forwarded_to && ` ${w.forwarded_to}`}
                         </span>
                         <span style={{ fontSize:'0.7rem', color:'var(--text-muted)', flexShrink:0, marginLeft:8 }}>
-                          {new Date(w.created_at).toLocaleString('vi-VN')}
+                          {new Date(w.created_at).toLocaleString(t('common.locale') || 'en-US')}
                         </span>
                       </div>
                       {w.actor_name && <div style={{ fontSize:'0.78rem', color:'var(--text-muted)', marginBottom: w.note ? 4 : 0 }}>👤 {w.actor_name} ({w.actor_role})</div>}

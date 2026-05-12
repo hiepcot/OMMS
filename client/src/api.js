@@ -93,8 +93,18 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify(data),
     }),
-  deleteUser: (id) =>
-    request(`/users/${id}`, { method: 'DELETE' }),
+  // ⚠️ Offboarding Personnel
+  offboardPersonnel: (id) =>
+    fetch(`${API_BASE}/assets/${id}/offboard`, {
+      method: 'POST',
+      headers: getAuthHeaders(),
+    }).then(async res => {
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: res.statusText }));
+        throw new Error(err.error || 'Offboarding failed');
+      }
+      return res.json();
+    }),
   resetPassword: (id) =>
     request(`/users/${id}/reset-password`, { method: 'PUT' }),
 
@@ -364,6 +374,7 @@ export const api = {
   createStaff:       (data)        => request('/staff', { method: 'POST', body: JSON.stringify(data) }),
   updateStaff:       (id, data)    => request(`/staff/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   deleteStaff:       (id, reason)  => request(`/staff/${id}`, { method: 'DELETE', body: JSON.stringify({ reason }) }),
+  syncStaffFromAssets: ()           => request('/staff/sync-from-assets', { method: 'POST' }),
   importStaff: async (file) => {
     const token = localStorage.getItem('vault_token');
     const factoryId = localStorage.getItem('vault_factory_id');
