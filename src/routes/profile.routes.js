@@ -2,6 +2,7 @@ const router = require('express').Router();
 const db = require('../config/database');
 const bcrypt = require('bcryptjs');
 const { authenticate } = require('../middleware/auth');
+const { logAudit } = require('../utils/helpers');
 
 // GET /api/profile
 router.get('/', authenticate, async (req, res, next) => {
@@ -23,6 +24,12 @@ router.get('/', authenticate, async (req, res, next) => {
 // PUT /api/profile — Update name, avatar
 router.put('/', authenticate, async (req, res, next) => {
   try {
+    const existing = await db('users')
+      .where({ id: req.user.id })
+      .whereNull('deleted_at')
+      .first();
+    if (!existing) return res.status(404).json({ error: 'User not found' });
+
     const updates = {};
     ['name', 'avatar_url'].forEach(f => {
       if (req.body[f] !== undefined) updates[f] = req.body[f];
@@ -32,6 +39,15 @@ router.put('/', authenticate, async (req, res, next) => {
       .where({ id: req.user.id })
       .update(updates)
       .returning(['id', 'name', 'email', 'role', 'avatar_url']);
+
+    await logAudit({
+      req,
+      action: 'UPDATE',
+      entityType: 'user',
+      entityId: user.id,
+      oldValues: { name: existing.name, avatar_url: existing.avatar_url },
+      newValues: user,
+    });
 
     res.json(user);
   } catch (err) { next(err); }
@@ -54,6 +70,15 @@ router.put('/password', authenticate, async (req, res, next) => {
 
     const password_hash = await bcrypt.hash(new_password, 10);
     await db('users').where({ id: req.user.id }).update({ password_hash });
+
+    await logAudit({
+      req,
+      action: 'UPDATE',
+      entityType: 'user',
+      entityId: req.user.id,
+      oldValues: { password_hash: '[redacted]' },
+      newValues: { password_changed: true },
+    });
 
     res.json({ message: 'Password updated successfully' });
   } catch (err) { next(err); }

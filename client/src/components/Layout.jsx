@@ -30,6 +30,7 @@ export default function Layout() {
 
   const navItems = [
     { path: '/dashboard', icon: 'grid_view',          label: t.nav.dashboard,  roles: ['SuperAdmin', 'Admin', 'SuperUser', 'User'] },
+    { path: '/items',     icon: 'category',           label: 'Item Master',    roles: ['SuperAdmin', 'Admin', 'SuperUser'] },
     { path: '/inventory', icon: 'laptop_mac',          label: t.nav.assets,     roles: ['SuperAdmin', 'Admin', 'SuperUser'] },
     { path: '/stock',     icon: 'inventory_2',         label: t.warehouse?.title || 'Warehouse', roles: ['SuperAdmin', 'Admin', 'SuperUser'] },
     { path: '/requests',  icon: 'confirmation_number', label: t.nav.requests,   roles: ['SuperAdmin', 'Admin', 'SuperUser', 'User'] },

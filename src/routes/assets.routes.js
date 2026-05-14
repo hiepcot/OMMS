@@ -8,6 +8,41 @@ const { factoryScope } = require('../middleware/factory');
 // Apply authentication to all asset routes
 router.use(authenticate);
 
+async function findOrCreateCatalogItem(conn, req, assetData) {
+  if (assetData.item_id) return assetData.item_id;
+  if (!req.factoryId) return null;
+
+  const itemCode = (assetData.asset_tag || `ITEM-${assetData.name}`)
+    .toString()
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, '-')
+    .slice(0, 80);
+
+  const existing = await conn('items')
+    .where({ factory_id: req.factoryId, item_code: itemCode })
+    .first('id');
+  if (existing) return existing.id;
+
+  const [item] = await conn('items')
+    .insert({
+      factory_id: req.factoryId,
+      item_code: itemCode,
+      name: assetData.name,
+      item_type: assetData.item_type || 'asset',
+      unit: assetData.unit || 'PCS',
+      category_id: assetData.category_id || null,
+      reorder_point: assetData.reorder_point || null,
+      barcode: assetData.asset_tag || null,
+      metadata: JSON.stringify({ source: 'asset_create' }),
+      created_by: req.user?.id || null,
+      updated_by: req.user?.id || null,
+    })
+    .returning('id');
+
+  return item.id;
+}
+
 // GET /api/assets — List with filters, search, pagination
 router.get('/', async (req, res, next) => {
   try {
@@ -124,7 +159,8 @@ router.post('/', authorize('SuperAdmin', 'Admin', 'SuperUser'), async (req, res,
     const {
       name, category_id, assigned_user_id, department_id, location_id,
       current_status, purchase_cost, start_using_date, warranty_expires,
-      notes, details, asset_tag, useful_life_years, salvage_value,
+      notes, details, asset_tag, useful_life_years, salvage_value, item_id,
+      serial_number, model, purchase_date, lifecycle_status, depreciation_method,
     } = req.body;
 
     // Auto-generate asset tag if not provided
@@ -132,40 +168,62 @@ router.post('/', authorize('SuperAdmin', 'Admin', 'SuperUser'), async (req, res,
     if (!tag) {
       const category = await db('asset_categories').where('id', category_id).first();
       const prefix = (category?.name || 'AST').substring(0, 2).toUpperCase();
-      const [{ count }] = await db('assets').where('category_id', category_id).count('id as count');
+      const [{ count }] = await factoryScope(db('assets'), req).where('category_id', category_id).count('id as count');
       tag = generateAssetTag(prefix, parseInt(count) + 1);
     }
 
-    const [newAsset] = await db('assets')
-      .insert({
-        factory_id: req.factoryId,
-        asset_tag: tag, name, category_id,
-        assigned_user_id: assigned_user_id || null,
-        department_id: department_id || null,
-        location_id: location_id || null,
-        current_status: current_status || 'Active',
-        purchase_cost: purchase_cost || 0,
-        start_using_date: start_using_date || null,
-        warranty_expires: warranty_expires || null,
-        notes: notes || null,
-        details: JSON.stringify(details || {}),
-        useful_life_years: useful_life_years || 5,
-        salvage_value: salvage_value || 0,
+    const newAsset = await db.transaction(async (trx) => {
+      const assetData = {
+        item_id: item_id || null,
+        asset_tag: tag,
+        name,
+        category_id,
         item_type: req.body.item_type || 'asset',
         unit: req.body.unit || 'PCS',
-        quantity_on_hand: req.body.quantity_on_hand || 0,
-        min_stock: req.body.min_stock || null,
-        max_stock: req.body.max_stock || null,
         reorder_point: req.body.reorder_point || null,
-      })
-      .returning('*');
+      };
+      const linkedItemId = await findOrCreateCatalogItem(trx, req, assetData);
 
-    await logAudit({
-      userId: req.user?.id,
-      action: 'CREATE',
-      entityType: 'asset',
-      entityId: newAsset.id,
-      newValues: newAsset,
+      const [created] = await trx('assets')
+        .insert({
+          factory_id: req.factoryId,
+          item_id: linkedItemId,
+          asset_tag: tag, name, category_id,
+          assigned_user_id: assigned_user_id || null,
+          department_id: department_id || null,
+          location_id: location_id || null,
+          current_status: current_status || 'Active',
+          purchase_cost: purchase_cost || 0,
+          start_using_date: start_using_date || null,
+          purchase_date: purchase_date || start_using_date || null,
+          warranty_expires: warranty_expires || null,
+          notes: notes || null,
+          details: JSON.stringify(details || {}),
+          serial_number: serial_number || details?.serial_number || details?.imei || null,
+          model: model || details?.model || null,
+          lifecycle_status: lifecycle_status || (assigned_user_id ? 'assigned' : 'available'),
+          depreciation_method: depreciation_method || 'straight_line',
+          useful_life_years: useful_life_years || 5,
+          salvage_value: salvage_value || 0,
+          item_type: req.body.item_type || 'asset',
+          unit: req.body.unit || 'PCS',
+          quantity_on_hand: req.body.quantity_on_hand || 0,
+          min_stock: req.body.min_stock || null,
+          max_stock: req.body.max_stock || null,
+          reorder_point: req.body.reorder_point || null,
+        })
+        .returning('*');
+
+      await logAudit({
+        userId: req.user?.id,
+        action: 'CREATE',
+        entityType: 'asset',
+        entityId: created.id,
+        newValues: created,
+        db: trx,
+      });
+
+      return created;
     });
 
     res.status(201).json(newAsset);
@@ -183,12 +241,13 @@ router.put('/:id', authorize('SuperAdmin', 'Admin', 'SuperUser'), async (req, re
       'name', 'category_id', 'assigned_user_id', 'department_id', 'location_id',
       'current_status', 'purchase_cost', 'start_using_date', 'warranty_expires',
       'notes', 'asset_tag', 'image_url', 'useful_life_years', 'salvage_value',
-      'item_type', 'unit', 'quantity_on_hand', 'min_stock', 'max_stock', 'reorder_point',
+      'item_id', 'item_type', 'unit', 'quantity_on_hand', 'min_stock', 'max_stock', 'reorder_point',
+      'serial_number', 'model', 'purchase_date', 'lifecycle_status', 'depreciation_method',
     ];
 
     // Date and UUID fields that must be null instead of empty string
-    const dateFields = ['start_using_date', 'warranty_expires'];
-    const uuidFields = ['assigned_user_id', 'department_id', 'location_id', 'category_id'];
+    const dateFields = ['start_using_date', 'warranty_expires', 'purchase_date'];
+    const uuidFields = ['assigned_user_id', 'department_id', 'location_id', 'category_id', 'item_id'];
 
     fields.forEach((f) => {
       if (req.body[f] !== undefined) {
@@ -202,20 +261,27 @@ router.put('/:id', authorize('SuperAdmin', 'Admin', 'SuperUser'), async (req, re
 
     if (req.body.details) {
       updates.details = JSON.stringify(req.body.details);
+      if (updates.serial_number === undefined) updates.serial_number = req.body.details.serial_number || req.body.details.imei || existing.serial_number || null;
+      if (updates.model === undefined) updates.model = req.body.details.model || existing.model || null;
     }
 
-    const [updated] = await db('assets')
-      .where({ id: req.params.id })
-      .update(updates)
-      .returning('*');
+    const updated = await db.transaction(async (trx) => {
+      const [row] = await factoryScope(trx('assets'), req)
+        .where({ id: req.params.id })
+        .update(updates)
+        .returning('*');
 
-    await logAudit({
-      userId: req.user?.id,
-      action: 'UPDATE',
-      entityType: 'asset',
-      entityId: req.params.id,
-      oldValues: existing,
-      newValues: updated,
+      await logAudit({
+        userId: req.user?.id,
+        action: 'UPDATE',
+        entityType: 'asset',
+        entityId: req.params.id,
+        oldValues: existing,
+        newValues: row,
+        db: trx,
+      });
+
+      return row;
     });
 
     res.json(updated);
@@ -245,7 +311,7 @@ router.post('/:id/offboard', authorize('SuperAdmin', 'Admin'), async (req, res, 
     // 1 & 3. Handle Login Account & Assigned Assets
     let recoveredCount = 0;
     if (email) {
-      const sysUser = await db('users').transacting(trx).where({ email }).whereNull('deleted_at').first();
+      const sysUser = await factoryScope(db('users').transacting(trx), req).where({ email }).whereNull('deleted_at').first();
       if (sysUser) {
         // Prevent self-offboarding
         if (sysUser.id === req.user.id) {
@@ -277,7 +343,7 @@ router.post('/:id/offboard', authorize('SuperAdmin', 'Admin'), async (req, res, 
         }
 
         // Deactivate system user
-        await db('users').transacting(trx)
+        await factoryScope(db('users').transacting(trx), req)
           .where({ id: sysUser.id })
           .update({ deleted_at: new Date(), status: 'Inactive' });
       }
@@ -292,7 +358,7 @@ router.post('/:id/offboard', authorize('SuperAdmin', 'Admin'), async (req, res, 
       .first('assets.id', 'assets.quantity_assigned');
 
     if (o365Pool && o365Pool.quantity_assigned > 0) {
-      await db('assets').transacting(trx)
+      await factoryScope(db('assets').transacting(trx), req)
         .where({ id: o365Pool.id })
         .update({ quantity_assigned: db.raw('quantity_assigned - 1') });
     }
@@ -332,21 +398,25 @@ router.delete('/:id', authorize('SuperAdmin', 'Admin', 'SuperUser'), async (req,
 
     // ── STEP 2: Wait Scrap → Decommissioned (full soft-delete) ───────────────
     if (existing.current_status === 'Wait Scrap') {
-      await factoryScope(db('assets'), req)
-        .where({ id: req.params.id })
-        .update({
-          deleted_at: new Date(),
-          current_status: 'Decommissioned',
-          assigned_user_id: null,
-        });
+      await db.transaction(async (trx) => {
+        await factoryScope(trx('assets'), req)
+          .where({ id: req.params.id })
+          .update({
+            deleted_at: new Date(),
+            current_status: 'Decommissioned',
+            lifecycle_status: 'disposed',
+            assigned_user_id: null,
+          });
 
-      await logAudit({
-        userId: req.user?.id,
-        action: 'DECOMMISSION',
-        entityType: 'asset',
-        entityId: req.params.id,
-        oldValues: { name: existing.name, current_status: 'Wait Scrap' },
-        newValues: { current_status: 'Decommissioned', decommissioned_at: new Date().toISOString() },
+        await logAudit({
+          userId: req.user?.id,
+          action: 'DECOMMISSION',
+          entityType: 'asset',
+          entityId: req.params.id,
+          oldValues: { name: existing.name, current_status: 'Wait Scrap' },
+          newValues: { current_status: 'Decommissioned', decommissioned_at: new Date().toISOString() },
+          db: trx,
+        });
       });
 
       return res.json({
@@ -359,20 +429,24 @@ router.delete('/:id', authorize('SuperAdmin', 'Admin', 'SuperUser'), async (req,
     }
 
     // ── STEP 1: Any other status → Wait Scrap ────────────────────────────────
-    await factoryScope(db('assets'), req)
-      .where({ id: req.params.id })
-      .update({
-        current_status: 'Wait Scrap',
-        assigned_user_id: null,
-      });
+    await db.transaction(async (trx) => {
+      await factoryScope(trx('assets'), req)
+        .where({ id: req.params.id })
+        .update({
+          current_status: 'Wait Scrap',
+          lifecycle_status: 'retired',
+          assigned_user_id: null,
+        });
 
-    await logAudit({
-      userId: req.user?.id,
-      action: 'UPDATE',
-      entityType: 'asset',
-      entityId: req.params.id,
-      oldValues: { name: existing.name, current_status: existing.current_status },
-      newValues: { current_status: 'Wait Scrap' },
+      await logAudit({
+        userId: req.user?.id,
+        action: 'UPDATE',
+        entityType: 'asset',
+        entityId: req.params.id,
+        oldValues: { name: existing.name, current_status: existing.current_status },
+        newValues: { current_status: 'Wait Scrap' },
+        db: trx,
+      });
     });
 
     res.json({
@@ -391,7 +465,21 @@ router.post('/:id/image', authorize('SuperAdmin', 'Admin', 'SuperUser'), upload.
     if (!req.file) return res.status(400).json({ error: 'No image uploaded' });
 
     const imageUrl = `/uploads/${req.file.filename}`;
-    await factoryScope(db('assets'), req).where({ id: req.params.id }).update({ image_url: imageUrl });
+    const old = await factoryScope(db('assets'), req).where({ id: req.params.id }).first();
+    if (!old) return res.status(404).json({ error: 'Asset not found' });
+
+    await db.transaction(async (trx) => {
+      await factoryScope(trx('assets'), req).where({ id: req.params.id }).update({ image_url: imageUrl });
+      await logAudit({
+        userId: req.user?.id,
+        action: 'UPDATE',
+        entityType: 'asset',
+        entityId: req.params.id,
+        oldValues: { image_url: old.image_url },
+        newValues: { image_url: imageUrl },
+        db: trx,
+      });
+    });
 
     res.json({ image_url: imageUrl });
   } catch (err) { next(err); }
@@ -407,14 +495,72 @@ router.get('/:id/history', async (req, res, next) => {
       .orderBy('audit_logs.created_at', 'desc')
       .limit(50);
 
+    const assignments = await factoryScope(
+      db('asset_assignments as aa').join('assets as a', 'aa.asset_id', 'a.id'),
+      req,
+      'a',
+    )
+      .leftJoin('employees as e', 'aa.employee_id', 'e.id')
+      .leftJoin('users as u', 'aa.user_id', 'u.id')
+      .where('aa.asset_id', req.params.id)
+      .select(
+        'aa.id',
+        'aa.status',
+        'aa.assigned_at',
+        'aa.returned_at',
+        'aa.notes',
+        'e.full_name as employee_name',
+        'u.name as user_name',
+      )
+      .orderBy('aa.assigned_at', 'desc')
+      .limit(50);
+
     // Parse JSON strings
-    const parsed = logs.map(log => ({
+    const parsedLogs = logs.map(log => ({
       ...log,
       old_values: typeof log.old_values === 'string' ? JSON.parse(log.old_values) : (log.old_values || {}),
       new_values: typeof log.new_values === 'string' ? JSON.parse(log.new_values) : (log.new_values || {}),
     }));
 
-    res.json({ data: parsed });
+    const assignmentEvents = assignments.flatMap((assignment) => {
+      const assignee = assignment.employee_name || assignment.user_name || 'Unknown assignee';
+      const events = [{
+        id: `${assignment.id}:assigned`,
+        action: 'ASSIGN',
+        entity_type: 'asset_assignment',
+        entity_id: assignment.id,
+        user_name: assignee,
+        created_at: assignment.assigned_at,
+        old_values: {},
+        new_values: {
+          assignee,
+          status: assignment.status,
+          notes: assignment.notes || '',
+        },
+      }];
+
+      if (assignment.returned_at) {
+        events.push({
+          id: `${assignment.id}:returned`,
+          action: 'UNASSIGN',
+          entity_type: 'asset_assignment',
+          entity_id: assignment.id,
+          user_name: assignee,
+          created_at: assignment.returned_at,
+          old_values: { status: assignment.status },
+          new_values: { assignee, status: 'Returned' },
+        });
+      }
+
+      return events;
+    });
+
+    res.json({
+      data: [...parsedLogs, ...assignmentEvents]
+        .filter(entry => entry.created_at)
+        .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+        .slice(0, 100),
+    });
   } catch (err) { next(err); }
 });
 

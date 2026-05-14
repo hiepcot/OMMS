@@ -6,13 +6,34 @@ const router = require('express').Router();
 const db = require('../config/database');
 const { authenticate, authorize } = require('../middleware/auth');
 const { factoryScope } = require('../middleware/factory');
+const { logAudit } = require('../utils/helpers');
+
+const { syncAllData } = require('../services/sync.service');
 
 router.use(authenticate);
+
+function getSeatCount(row) {
+  return Math.max(parseInt(row.total_seats || 0, 10), 1);
+}
+
+function getAssignedCount(row) {
+  return Math.max(parseInt(row.quantity_assigned || 0, 10), row.assigned_user_id ? 1 : 0);
+}
+
+function parseDetails(details) {
+  if (!details) return {};
+  if (typeof details === 'object') return details;
+  try { return JSON.parse(details); } catch { return {}; }
+}
 
 // GET /api/licenses — Danh sách license với compliance info
 router.get('/', async (req, res, next) => {
   try {
     const { search, status } = req.query;
+
+    // ─── CENTRALIZED SYNC ───────────────────────────────────
+    await syncAllData(req);
+    // ────────────────────────────────────────────────────────
 
     let query = factoryScope(db('assets'), req, 'assets')
       .select(
@@ -24,7 +45,11 @@ router.get('/', async (req, res, next) => {
       .join('asset_categories', 'assets.category_id', 'asset_categories.id')
       .leftJoin('departments', 'assets.department_id', 'departments.id')
       .leftJoin('users', 'assets.assigned_user_id', 'users.id')
-      .where('asset_categories.name', 'ilike', '%license%')
+      .where(b => b
+        .where('asset_categories.name', 'ilike', '%license%')
+        .orWhere('asset_categories.name', 'ilike', '%phần mềm%')
+        .orWhere('asset_categories.name', 'ilike', '%software%')
+      )
       .whereNull('assets.deleted_at');
 
     if (search) {
@@ -36,6 +61,29 @@ router.get('/', async (req, res, next) => {
     if (status) query = query.where('assets.current_status', status);
 
     const licenses = await query.orderBy('assets.warranty_expires', 'asc');
+    const licenseIds = licenses.map(l => l.id);
+    const assignmentRows = licenseIds.length > 0
+      ? await factoryScope(db('license_assignments as la'), req, 'la')
+        .select(
+          'la.*',
+          'employees.full_name',
+          'employees.email',
+          'employees.department_name',
+          'departments.name as department'
+        )
+        .join('assets', 'la.license_id', 'assets.id')
+        .leftJoin('employees', 'la.employee_id', 'employees.id')
+        .leftJoin('departments', 'employees.department_id', 'departments.id')
+        .whereIn('la.license_id', licenseIds)
+        .where('la.status', 'Active')
+        .whereRaw('la.factory_id = assets.factory_id')
+        .whereNull('la.revoked_at')
+      : [];
+    const assignmentsByLicense = assignmentRows.reduce((acc, row) => {
+      if (!acc[row.license_id]) acc[row.license_id] = [];
+      acc[row.license_id].push(row);
+      return acc;
+    }, {});
 
     // Enrich with compliance status
     const now = new Date();
@@ -45,21 +93,27 @@ router.get('/', async (req, res, next) => {
         ? Math.ceil((expiry - now) / (1000 * 60 * 60 * 24))
         : null;
 
+      const assignedPeople = assignmentsByLicense[l.id] || [];
+      const assignedSeats = assignedPeople.length;
+      const totalSeats = Math.max(getSeatCount(l), assignedSeats);
+
       let complianceStatus = 'compliant';
-      if (!l.assigned_user_id && !l.department_id) complianceStatus = 'unassigned';
+      if (assignedSeats === 0 && !l.department_id) complianceStatus = 'unassigned';
       else if (daysUntilExpiry !== null && daysUntilExpiry < 0) complianceStatus = 'expired';
       else if (daysUntilExpiry !== null && daysUntilExpiry < 30) complianceStatus = 'expiring_soon';
 
-      return { ...l, daysUntilExpiry, complianceStatus };
+      return { ...l, assignedPeople, totalSeats, assignedSeats, daysUntilExpiry, complianceStatus };
     });
 
     // Summary stats
+    const totalSeats = enriched.reduce((sum, l) => sum + l.totalSeats, 0);
+    const assignedSeats = enriched.reduce((sum, l) => sum + l.assignedSeats, 0);
     const stats = {
-      total: enriched.length,
-      compliant: enriched.filter(l => l.complianceStatus === 'compliant').length,
+      total: totalSeats,
+      compliant: assignedSeats,
       expiringSoon: enriched.filter(l => l.complianceStatus === 'expiring_soon').length,
       expired: enriched.filter(l => l.complianceStatus === 'expired').length,
-      unassigned: enriched.filter(l => l.complianceStatus === 'unassigned').length,
+      unassigned: Math.max(totalSeats - assignedSeats, 0),
     };
 
     res.json({ data: enriched, stats });
@@ -69,20 +123,32 @@ router.get('/', async (req, res, next) => {
 // GET /api/licenses/summary — Compliance summary by department
 router.get('/summary', async (req, res, next) => {
   try {
-    const rows = await factoryScope(db('assets'), req, 'assets')
+    const base = factoryScope(db('license_assignments as la'), req, 'la')
       .select(
-        'departments.name as department',
-        db.raw('COUNT(assets.id) as total_licenses'),
-        db.raw(`COUNT(CASE WHEN assets.assigned_user_id IS NOT NULL THEN 1 END) as assigned`),
-        db.raw(`COUNT(CASE WHEN assets.warranty_expires < NOW() THEN 1 END) as expired`),
-        db.raw(`COUNT(CASE WHEN assets.warranty_expires BETWEEN NOW() AND NOW() + interval '30 days' THEN 1 END) as expiring_soon`),
-        db.raw(`SUM(assets.purchase_cost) as total_cost`),
+        db.raw('COALESCE(departments.name, employees.department_name, ?) as department', ['Unassigned']),
+        'la.id',
+        'assets.warranty_expires',
+        'assets.purchase_cost'
       )
-      .join('asset_categories', 'assets.category_id', 'asset_categories.id')
-      .leftJoin('departments', 'assets.department_id', 'departments.id')
-      .where('asset_categories.name', 'ilike', '%license%')
+      .join('assets', 'la.license_id', 'assets.id')
+      .leftJoin('employees', 'la.employee_id', 'employees.id')
+      .leftJoin('departments', 'employees.department_id', 'departments.id')
+      .where('la.status', 'Active')
+      .whereRaw('la.factory_id = assets.factory_id')
+      .whereNull('la.revoked_at')
       .whereNull('assets.deleted_at')
-      .groupBy('departments.name')
+      .as('x');
+
+    const rows = await db(base)
+      .select(
+        'department',
+        db.raw('COUNT(id) as total_licenses'),
+        db.raw('COUNT(id) as assigned'),
+        db.raw(`COUNT(CASE WHEN warranty_expires < NOW() THEN 1 END) as expired`),
+        db.raw(`COUNT(CASE WHEN warranty_expires BETWEEN NOW() AND NOW() + interval '30 days' THEN 1 END) as expiring_soon`),
+        db.raw(`COALESCE(SUM(purchase_cost), 0) as total_cost`),
+      )
+      .groupBy('department')
       .orderBy('total_licenses', 'desc');
 
     res.json(rows.map(r => ({
@@ -95,6 +161,127 @@ router.get('/summary', async (req, res, next) => {
         ? ((parseInt(r.assigned) / parseInt(r.total_licenses)) * 100).toFixed(0)
         : 0,
     })));
+  } catch (err) { next(err); }
+});
+
+// GET /api/licenses/software-summary — Summary by software name
+router.get('/software-summary', async (req, res, next) => {
+  try {
+    const licenseRows = await factoryScope(db('assets'), req, 'assets')
+      .select(
+        'assets.id',
+        'assets.name',
+        'assets.total_seats',
+        'assets.quantity_assigned',
+      )
+      .join('asset_categories', 'assets.category_id', 'asset_categories.id')
+      .where(b => b
+        .where('asset_categories.name', 'ilike', '%license%')
+        .orWhere('asset_categories.name', 'ilike', '%phần mềm%')
+        .orWhere('asset_categories.name', 'ilike', '%software%')
+      )
+      .whereNull('assets.deleted_at');
+
+    const licenseIds = licenseRows.map(row => row.id);
+    const assignmentCounts = licenseIds.length > 0
+      ? await factoryScope(db('license_assignments as la'), req, 'la')
+        .join('assets', 'la.license_id', 'assets.id')
+        .whereIn('la.license_id', licenseIds)
+        .where('la.status', 'Active')
+        .whereRaw('la.factory_id = assets.factory_id')
+        .whereNull('la.revoked_at')
+        .whereNull('assets.deleted_at')
+        .groupBy('assets.name')
+        .select('assets.name')
+        .count('la.id as assigned_count')
+      : [];
+
+    const assignedByName = assignmentCounts.reduce((acc, row) => {
+      acc[row.name] = parseInt(row.assigned_count, 10) || 0;
+      return acc;
+    }, {});
+
+    const grouped = licenseRows.reduce((acc, row) => {
+      if (!acc[row.name]) acc[row.name] = { software_name: row.name, pools: 0, total_seats: 0 };
+      acc[row.name].pools += 1;
+      acc[row.name].total_seats += parseInt(row.total_seats || 0, 10);
+      return acc;
+    }, {});
+
+    const summary = Object.values(grouped)
+      .map(row => {
+        const assigned = assignedByName[row.software_name] || 0;
+        const totalSeats = Math.max(row.total_seats, assigned);
+        return {
+          ...row,
+          assigned_seats: assigned,
+          available_seats: Math.max(totalSeats - assigned, 0),
+        };
+      })
+      .sort((a, b) => String(a.software_name || '').localeCompare(String(b.software_name || '')));
+
+    res.json(summary);
+  } catch (err) { next(err); }
+});
+
+// POST /api/licenses/sync-repair — Sửa lỗi và đồng bộ dữ liệu License từ Staff Roster
+router.post('/sync-repair', authorize('SuperAdmin', 'Admin'), async (req, res, next) => {
+  try {
+    const staff = await factoryScope(db('staff_roster'), req, 'staff_roster')
+      .where({ status: 'Active' })
+      .whereNotNull('email')
+      .whereNull('deleted_at');
+
+    if (staff.length === 0) return res.json({ message: 'Không có nhân sự nào để đồng bộ', fixed: 0 });
+
+    let swCat = await db('asset_categories').where('name', 'ilike', 'Software License').first();
+    if (!swCat) [swCat] = await db('asset_categories').insert({ name: 'Software License', icon: 'description' }).returning('*');
+
+    const factories = [...new Set(staff.map(s => s.factory_id))];
+    let fixed = 0;
+    const changedLicenses = [];
+
+    for (const fId of factories) {
+      const staffInFactory = staff.filter(s => s.factory_id === fId);
+      const count = staffInFactory.length;
+
+      let o365 = await db('assets')
+        .where({ category_id: swCat.id, factory_id: fId })
+        .where('name', 'ilike', 'Office 365')
+        .whereNull('deleted_at')
+        .first();
+
+      if (o365) {
+        const [updated] = await db('assets').where({ id: o365.id, factory_id: fId }).update({
+          total_seats: count,
+          quantity_assigned: count,
+          updated_at: new Date()
+        }).returning('*');
+        changedLicenses.push({ before: o365, after: updated });
+        fixed++;
+      } else {
+        const autoTag = `LIC-AUTO-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+        const [created] = await db('assets').insert({
+          asset_tag: autoTag, name: 'Office 365', category_id: swCat.id, factory_id: fId,
+          total_seats: count, quantity_assigned: count, current_status: 'Active', item_type: 'asset',
+          notes: `Tạo tự động qua công cụ Repair Data cho ${count} nhân sự.`
+        }).returning('*');
+        changedLicenses.push({ before: null, after: created });
+        fixed++;
+      }
+    }
+    for (const change of changedLicenses) {
+      await logAudit({
+        req,
+        action: change.before ? 'UPDATE' : 'CREATE',
+        entityType: 'license',
+        entityId: change.after.id,
+        oldValues: change.before,
+        newValues: change.after,
+        factoryId: change.after.factory_id,
+      });
+    }
+    res.json({ success: true, message: `Đã đồng bộ ${fixed} bản ghi License cho ${staff.length} nhân sự.`, fixed });
   } catch (err) { next(err); }
 });
 

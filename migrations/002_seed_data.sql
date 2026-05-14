@@ -35,16 +35,16 @@ INSERT INTO users (id, name, email, password_hash, role, department_id, status) 
   -- SuperAdmin
   ('e0000001-0000-0000-0000-000000000001', 'System Admin',     'admin@vault.local',     '$2a$10$AtPB/aDdQjndMM6cMTKT6ejlyZuURoq.CIeGAQ6pD30OmHYt4Zd8.', 'SuperAdmin',  'd0000001-0000-0000-0000-000000000004', 'Active'),
   -- Admin (DeptManagers)
-  ('e0000001-0000-0000-0000-000000000002', 'Tran Ngoc Anh',    'tran.a@vault.local',    '$2a$10$AtPB/aDdQjndMM6cMTKT6ejlyZuURoq.CIeGAQ6pD30OmHYt4Zd8.', 'Admin', 'd0000001-0000-0000-0000-000000000001', 'Active'),
-  ('e0000001-0000-0000-0000-000000000003', 'Pham Van Cuong',   'pham.c@vault.local',    '$2a$10$AtPB/aDdQjndMM6cMTKT6ejlyZuURoq.CIeGAQ6pD30OmHYt4Zd8.', 'Admin', 'd0000001-0000-0000-0000-000000000003', 'Active'),
-  ('e0000001-0000-0000-0000-000000000004', 'Nguyen Thi Dung',  'nguyen.d@vault.local',  '$2a$10$AtPB/aDdQjndMM6cMTKT6ejlyZuURoq.CIeGAQ6pD30OmHYt4Zd8.', 'Admin', 'd0000001-0000-0000-0000-000000000002', 'Active'),
-  ('e0000001-0000-0000-0000-000000000005', 'Vo Van An',        'vo.e@vault.local',      '$2a$10$AtPB/aDdQjndMM6cMTKT6ejlyZuURoq.CIeGAQ6pD30OmHYt4Zd8.', 'Admin', 'd0000001-0000-0000-0000-000000000006', 'Active'),
-  ('e0000001-0000-0000-0000-000000000006', 'Le Minh Tuan',     'le.t@vault.local',      '$2a$10$AtPB/aDdQjndMM6cMTKT6ejlyZuURoq.CIeGAQ6pD30OmHYt4Zd8.', 'Admin', 'd0000001-0000-0000-0000-000000000005', 'Active'),
-  ('e0000001-0000-0000-0000-000000000007', 'Hoang Quoc Bao',   'hoang.b@vault.local',   '$2a$10$AtPB/aDdQjndMM6cMTKT6ejlyZuURoq.CIeGAQ6pD30OmHYt4Zd8.', 'Admin', 'd0000001-0000-0000-0000-000000000007', 'Active'),
+  ('e0000001-0000-0000-0000-000000000002', 'Tran Ngoc Anh',    'tran.a@vault.local',    '$2a$10$AtPB/aDdQjndMM6cMTKT6ejlyZuURoq.CIeGAQ6pD30OmHYt4Zd8.', 'DeptManager', 'd0000001-0000-0000-0000-000000000001', 'Active'),
+  ('e0000001-0000-0000-0000-000000000003', 'Pham Van Cuong',   'pham.c@vault.local',    '$2a$10$AtPB/aDdQjndMM6cMTKT6ejlyZuURoq.CIeGAQ6pD30OmHYt4Zd8.', 'DeptManager', 'd0000001-0000-0000-0000-000000000003', 'Active'),
+  ('e0000001-0000-0000-0000-000000000004', 'Nguyen Thi Dung',  'nguyen.d@vault.local',  '$2a$10$AtPB/aDdQjndMM6cMTKT6ejlyZuURoq.CIeGAQ6pD30OmHYt4Zd8.', 'DeptManager', 'd0000001-0000-0000-0000-000000000002', 'Active'),
+  ('e0000001-0000-0000-0000-000000000005', 'Vo Van An',        'vo.e@vault.local',      '$2a$10$AtPB/aDdQjndMM6cMTKT6ejlyZuURoq.CIeGAQ6pD30OmHYt4Zd8.', 'DeptManager', 'd0000001-0000-0000-0000-000000000006', 'Active'),
+  ('e0000001-0000-0000-0000-000000000006', 'Le Minh Tuan',     'le.t@vault.local',      '$2a$10$AtPB/aDdQjndMM6cMTKT6ejlyZuURoq.CIeGAQ6pD30OmHYt4Zd8.', 'DeptManager', 'd0000001-0000-0000-0000-000000000005', 'Active'),
+  ('e0000001-0000-0000-0000-000000000007', 'Hoang Quoc Bao',   'hoang.b@vault.local',   '$2a$10$AtPB/aDdQjndMM6cMTKT6ejlyZuURoq.CIeGAQ6pD30OmHYt4Zd8.', 'DeptManager', 'd0000001-0000-0000-0000-000000000007', 'Active'),
   -- Users (Employees)
-  ('e0000001-0000-0000-0000-000000000010', 'Bui Thanh Hang',   'bui.h@vault.local',     '$2a$10$AtPB/aDdQjndMM6cMTKT6ejlyZuURoq.CIeGAQ6pD30OmHYt4Zd8.', 'User',    'd0000001-0000-0000-0000-000000000001', 'Active'),
-  ('e0000001-0000-0000-0000-000000000011', 'Do Quang Huy',     'do.h@vault.local',      '$2a$10$AtPB/aDdQjndMM6cMTKT6ejlyZuURoq.CIeGAQ6pD30OmHYt4Zd8.', 'User',    'd0000001-0000-0000-0000-000000000002', 'Active'),
-  ('e0000001-0000-0000-0000-000000000012', 'Mai Lan Phuong',   'mai.p@vault.local',     '$2a$10$AtPB/aDdQjndMM6cMTKT6ejlyZuURoq.CIeGAQ6pD30OmHYt4Zd8.', 'User',    'd0000001-0000-0000-0000-000000000006', 'Active')
+  ('e0000001-0000-0000-0000-000000000010', 'Bui Thanh Hang',   'bui.h@vault.local',     '$2a$10$AtPB/aDdQjndMM6cMTKT6ejlyZuURoq.CIeGAQ6pD30OmHYt4Zd8.', 'Employee',    'd0000001-0000-0000-0000-000000000001', 'Active'),
+  ('e0000001-0000-0000-0000-000000000011', 'Do Quang Huy',     'do.h@vault.local',      '$2a$10$AtPB/aDdQjndMM6cMTKT6ejlyZuURoq.CIeGAQ6pD30OmHYt4Zd8.', 'Employee',    'd0000001-0000-0000-0000-000000000002', 'Active'),
+  ('e0000001-0000-0000-0000-000000000012', 'Mai Lan Phuong',   'mai.p@vault.local',     '$2a$10$AtPB/aDdQjndMM6cMTKT6ejlyZuURoq.CIeGAQ6pD30OmHYt4Zd8.', 'Employee',    'd0000001-0000-0000-0000-000000000006', 'Active')
 ON CONFLICT (email) DO NOTHING;
 
 -- Link managers to departments

@@ -3,15 +3,15 @@
 
 -- 1. Add approver (SuperUser) assignment to departments
 ALTER TABLE departments
-  ADD COLUMN IF NOT EXISTS superuser_id    INT REFERENCES users(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS superuser_id    UUID REFERENCES users(id) ON DELETE SET NULL,
   ADD COLUMN IF NOT EXISTS superuser_email VARCHAR(255);
 
 -- 2. Extend requests table with workflow fields
 ALTER TABLE requests
-  ADD COLUMN IF NOT EXISTS department_id     INT REFERENCES departments(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS department_id     UUID REFERENCES departments(id) ON DELETE SET NULL,
   ADD COLUMN IF NOT EXISTS current_stage     VARCHAR(60)  DEFAULT 'pending_approval',
   ADD COLUMN IF NOT EXISTS forwarded_to      VARCHAR(60),   -- 'IT' | 'Maintenance' | 'Admin' | 'SuperUser' | 'External'
-  ADD COLUMN IF NOT EXISTS forwarded_to_user INT REFERENCES users(id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS forwarded_to_user UUID REFERENCES users(id) ON DELETE SET NULL,
   ADD COLUMN IF NOT EXISTS cc_emails         TEXT,          -- JSON array of CC emails
   ADD COLUMN IF NOT EXISTS rejection_reason  TEXT,
   ADD COLUMN IF NOT EXISTS resolution_note   TEXT;
@@ -28,9 +28,9 @@ ALTER TABLE requests
 -- 3. Create request_workflow audit table (full history)
 CREATE TABLE IF NOT EXISTS request_workflow (
   id            SERIAL       PRIMARY KEY,
-  request_id    INT          NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
+  request_id    UUID         NOT NULL REFERENCES requests(id) ON DELETE CASCADE,
   action        VARCHAR(60)  NOT NULL,   -- 'submitted' | 'approved' | 'rejected' | 'forwarded' | 'resolved' | 'commented'
-  actor_id      INT          REFERENCES users(id) ON DELETE SET NULL,
+  actor_id      UUID         REFERENCES users(id) ON DELETE SET NULL,
   actor_name    VARCHAR(255),
   actor_role    VARCHAR(50),
   from_stage    VARCHAR(60),

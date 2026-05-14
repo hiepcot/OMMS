@@ -12,6 +12,7 @@ const router  = require('express').Router();
 const fs      = require('fs');
 const path    = require('path');
 const { authenticate } = require('../middleware/auth');
+const { logAudit } = require('../utils/helpers');
 
 const CONFIG_PATH = path.join(__dirname, '../config/ldap-settings.json');
 
@@ -72,7 +73,8 @@ router.get('/config', authenticate, superAdminOnly, (req, res) => {
 });
 
 // ── PUT /api/ldap/config ─────────────────────────────────────────────────────
-router.put('/config', authenticate, superAdminOnly, (req, res) => {
+router.put('/config', authenticate, superAdminOnly, async (req, res, next) => {
+  try {
   const existing = loadSavedConfig();
   const update   = req.body;
 
@@ -90,7 +92,16 @@ router.put('/config', authenticate, superAdminOnly, (req, res) => {
     reloadConfig(merged);
   } catch { /* reloadConfig may not exist on first run */ }
 
+  await logAudit({
+    req,
+    action: 'UPDATE',
+    entityType: 'ldap_config',
+    oldValues: maskPassword(existing),
+    newValues: maskPassword(merged),
+  });
+
   res.json({ success: true, message: 'LDAP configuration saved successfully' });
+  } catch (err) { next(err); }
 });
 
 // ── POST /api/ldap/test ──────────────────────────────────────────────────────
@@ -98,8 +109,10 @@ router.post('/test', authenticate, superAdminOnly, async (req, res) => {
   try {
     const { testLdapConnection } = require('../middleware/ldap.auth');
     const result = await testLdapConnection();
+    await logAudit({ req, action: 'TEST', entityType: 'ldap_config', newValues: result });
     res.json(result);
   } catch (err) {
+    await logAudit({ req, action: 'TEST', entityType: 'ldap_config', newValues: { connected: false, reason: err.message } }).catch(() => {});
     res.json({ connected: false, reason: err.message });
   }
 });

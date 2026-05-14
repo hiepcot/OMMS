@@ -1,22 +1,21 @@
 const db = require('../config/database');
+const { logAudit: coreLogAudit } = require('../core/audit');
 
 // Log an audit entry
 // Accepts optional `db` parameter to support running inside a transaction
-async function logAudit({ userId, action, entityType, entityId, oldValues = {}, newValues = {}, ip, db: customDb }) {
-  try {
-    const conn = customDb || db;
-    await conn('audit_logs').insert({
-      user_id: userId,
-      action,
-      entity_type: entityType,
-      entity_id: entityId,
-      old_values: JSON.stringify(oldValues),
-      new_values: JSON.stringify(newValues),
-      ip_address: ip || null,
-    });
-  } catch (err) {
-    console.error('Audit log failed:', err.message);
-  }
+async function logAudit({ userId, action, entityType, entityId, oldValues = {}, newValues = {}, ip, factoryId, req, db: customDb }) {
+  await coreLogAudit({
+    req,
+    userId,
+    action,
+    entityType,
+    entityId,
+    oldValues,
+    newValues,
+    ip,
+    factoryId,
+    db: customDb || db,
+  });
 }
 
 // Generate asset tag: e.g., LT-2024-042

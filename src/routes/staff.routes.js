@@ -9,6 +9,7 @@ const multer  = require('multer');
 const xlsx    = require('xlsx');
 const { authenticate, authorize } = require('../middleware/auth');
 const { factoryScope } = require('../middleware/factory');
+const { logAudit } = require('../utils/helpers');
 
 router.use(authenticate);
 
@@ -21,6 +22,11 @@ router.get('/', async (req, res, next) => {
     let q = factoryScope(db('staff_roster'), req, 'staff_roster')
       .whereNull('staff_roster.deleted_at')
       .orderBy('staff_roster.full_name');
+
+    // ─── CENTRALIZED SYNC ───────────────────────────────────
+    const { syncAllData } = require('../services/sync.service');
+    await syncAllData(req);
+    // ────────────────────────────────────────────────────────
 
     if (search) q = q.where(b => b
       .where('staff_roster.full_name', 'ilike', `%${search}%`)
@@ -80,6 +86,7 @@ router.post('/', authorize('SuperAdmin', 'Admin'), async (req, res, next) => {
       factory_id: req.factoryId,
       created_by: req.user.id,
     }).returning('*');
+    await logAudit({ req, action: 'CREATE', entityType: 'staff_roster', entityId: row.id, newValues: row });
     res.status(201).json(row);
   } catch (err) { next(err); }
 });
@@ -92,8 +99,15 @@ router.put('/:id', authorize('SuperAdmin', 'Admin'), async (req, res, next) => {
     allowed.forEach(f => { if (req.body[f] !== undefined) updates[f] = req.body[f] || null; });
     if (updates.email) updates.email = updates.email.toLowerCase();
 
+    const existing = await factoryScope(db('staff_roster'), req, 'staff_roster')
+      .where({ id: req.params.id })
+      .whereNull('deleted_at')
+      .first();
+    if (!existing) return res.status(404).json({ error: 'Staff roster record not found' });
+
     const [row] = await factoryScope(db('staff_roster'), req, 'staff_roster')
       .where({ id: req.params.id }).update(updates).returning('*');
+    await logAudit({ req, action: 'UPDATE', entityType: 'staff_roster', entityId: req.params.id, oldValues: existing, newValues: row });
     res.json(row);
   } catch (err) { next(err); }
 });
@@ -102,6 +116,12 @@ router.put('/:id', authorize('SuperAdmin', 'Admin'), async (req, res, next) => {
 router.delete('/:id', authorize('SuperAdmin', 'Admin'), async (req, res, next) => {
   try {
     const { reason } = req.body || {};
+    const existing = await factoryScope(db('staff_roster'), req, 'staff_roster')
+      .where({ id: req.params.id })
+      .whereNull('deleted_at')
+      .first();
+    if (!existing) return res.status(404).json({ error: 'Staff roster record not found' });
+
     const [row] = await factoryScope(db('staff_roster'), req, 'staff_roster')
       .where({ id: req.params.id })
       .update({
@@ -111,6 +131,7 @@ router.delete('/:id', authorize('SuperAdmin', 'Admin'), async (req, res, next) =
         notes:      reason ? `[Offboard] ${reason}` : '[Offboard]',
         updated_at: new Date(),
       }).returning('*');
+    await logAudit({ req, action: 'DELETE', entityType: 'staff_roster', entityId: req.params.id, oldValues: existing, newValues: row });
     res.json({ success: true, row });
   } catch (err) { next(err); }
 });
@@ -169,6 +190,13 @@ router.post('/import', authorize('SuperAdmin', 'Admin'), upload.single('file'), 
       }
     }
 
+    await logAudit({
+      req,
+      action: 'IMPORT',
+      entityType: 'staff_roster',
+      newValues: { inserted, skipped, errors: errors.length, total: rows.length },
+    });
+
     res.json({ success: true, inserted, skipped, errors, total: rows.length });
   } catch (err) { next(err); }
 });
@@ -221,6 +249,13 @@ router.post('/sync-from-assets', authorize('SuperAdmin', 'Admin'), async (req, r
       });
       inserted++;
     }
+
+    await logAudit({
+      req,
+      action: 'SYNC',
+      entityType: 'staff_roster',
+      newValues: { inserted, skipped, total: assets.length, source: 'assets' },
+    });
 
     res.json({ success: true, inserted, skipped, total: assets.length });
   } catch (err) { next(err); }

@@ -72,6 +72,25 @@ export const api = {
   getLocations: () => request('/locations'),
   getFactories: () => request('/factories'),
 
+  // Item Master
+  getItems: (params = {}) => {
+    const qs = new URLSearchParams(params).toString();
+    return request(`/items${qs ? `?${qs}` : ''}`);
+  },
+  getItem: (id) => request(`/items/${id}`),
+  createItem: (data) =>
+    request('/items', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  updateItem: (id, data) =>
+    request(`/items/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+  deleteItem: (id) =>
+    request(`/items/${id}`, { method: 'DELETE' }),
+
   // ─── Users ──────────────────────────────────────────────
   getUserList: (params = {}) => {
     const qs = new URLSearchParams(params).toString();
@@ -107,6 +126,28 @@ export const api = {
     }),
   resetPassword: (id) =>
     request(`/users/${id}/reset-password`, { method: 'PUT' }),
+
+  // Employees
+  getEmployees: (params = {}) => {
+    const qs = new URLSearchParams(params).toString();
+    return request(`/employees${qs ? `?${qs}` : ''}`);
+  },
+  getEmployee: (id) => request(`/employees/${id}`),
+  createEmployee: (data) =>
+    request('/employees', {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  updateEmployee: (id, data) =>
+    request(`/employees/${id}`, {
+      method: 'PUT',
+      body: JSON.stringify(data),
+    }),
+  deleteEmployee: (id, data = {}) =>
+    request(`/employees/${id}`, {
+      method: 'DELETE',
+      body: JSON.stringify(data),
+    }),
 
   // ─── Profile ────────────────────────────────────────────
   updateProfile: (data) =>
@@ -215,6 +256,31 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(data),
     }),
+  transferAsset: (id, data) =>
+    request(`/assets/${id}/transfer`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  returnAsset: (id, data = {}) =>
+    request(`/assets/${id}/return`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  markAssetLost: (id, data = {}) =>
+    request(`/assets/${id}/lost`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  markAssetDamaged: (id, data = {}) =>
+    request(`/assets/${id}/damaged`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
+  confirmAssetHandover: (assetId, assignmentId, data = {}) =>
+    request(`/assets/${assetId}/assignments/${assignmentId}/handover`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
   getAssetTransactions: (id) => request(`/assets/${id}/transactions`),
 
   // ─── QR Code ────────────────────────────────────────────
@@ -311,6 +377,8 @@ export const api = {
     return request(`/licenses${q ? '?' + q : ''}`);
   },
   getLicenseSummary: () => request('/licenses/summary'),
+  getLicenseSoftwareSummary: () => request('/licenses/software-summary'),
+  repairLicenseData: () => request('/licenses/sync-repair', { method: 'POST' }),
 
   // ─── Stock / Warehouse (Phase A) ──────────────────────────
   getStock: (params = {}) => {
@@ -318,6 +386,9 @@ export const api = {
     return request(`/stock${q ? '?' + q : ''}`);
   },
   getStockAlerts: () => request('/stock/alerts'),
+  getLowStockReport: () => request('/stock/reports/low-stock'),
+  getStockAgingReport: () => request('/stock/reports/aging'),
+  getStockIntegrity: () => request('/stock/integrity'),
   getStockTransactions: (id) => request(`/stock/${id}/transactions`),
   receiveStock: (data) =>
     request('/stock/receive', { method: 'POST', body: JSON.stringify(data) }),
@@ -325,6 +396,14 @@ export const api = {
     request('/stock/issue', { method: 'POST', body: JSON.stringify(data) }),
   adjustStock: (data) =>
     request('/stock/adjust', { method: 'POST', body: JSON.stringify(data) }),
+  returnStock: (data) =>
+    request('/stock/return', { method: 'POST', body: JSON.stringify(data) }),
+  transferStock: (data) =>
+    request('/stock/transfer', { method: 'POST', body: JSON.stringify(data) }),
+  recalculateStockBalances: () =>
+    request('/stock/recalculate-balances', { method: 'POST' }),
+  reverseStockTransaction: (id, reason) =>
+    request(`/stock/transactions/${id}/reverse`, { method: 'POST', body: JSON.stringify({ reason }) }),
 
   // ─── LDAP / Active Directory ─────────────────────────────────────
   getLdapConfig:  ()       => request('/ldap/config'),
@@ -357,11 +436,15 @@ export const api = {
   createEmployeeRequest:  (data)   => request('/employee-requests', { method: 'POST', body: JSON.stringify(data) }),
   updateEmployeeRequest:  (id, d)  => request(`/employee-requests/${id}`, { method: 'PUT', body: JSON.stringify(d) }),
   deleteEmployeeRequest:  (id)     => request(`/employee-requests/${id}`, { method: 'DELETE' }),
+  // Smart offboarding helpers
+  lookupEmployee:      (q)      => request(`/employee-requests/lookup?q=${encodeURIComponent(q)}`),
+  getAssetsByEmail:    (email)  => request(`/employee-requests/assets-by-email?email=${encodeURIComponent(email)}`),
+  getAssignableOnboardingAssets: () => request('/employee-requests/assignable-assets'),
   // Complete onboarding: IT provides email + provisioned_software → triggers auto user + O365 license creation
-  completeEmployeeRequest: (id, { email, provisioned_software, it_notes }) =>
+  completeEmployeeRequest: (id, { email, provisioned_software, assigned_asset_ids, it_notes }) =>
     request(`/employee-requests/${id}`, {
       method: 'PUT',
-      body: JSON.stringify({ status: 'Completed', email, provisioned_software, it_notes }),
+      body: JSON.stringify({ status: 'Completed', email, provisioned_software, assigned_asset_ids, it_notes }),
     }),
   // Active users list (users with email, status=Active)
   getActiveUsers: (params = {}) => {

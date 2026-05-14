@@ -3,6 +3,7 @@ const db = require('../config/database');
 const upload = require('../middleware/upload');
 const { authenticate } = require('../middleware/auth');
 const { factoryScope } = require('../middleware/factory');
+const { logAudit } = require('../utils/helpers');
 
 router.use(authenticate);
 
@@ -29,6 +30,13 @@ router.post('/ocr-scan', upload.single('image'), async (req, res, next) => {
       raw_text: `DELL LATITUDE 5540\nSerial: DL5540-ABC123\nProcessor: Intel Core i7\nMemory: 16GB DDR5\nMAC: AA:BB:CC:DD:EE:FF`,
       source_file: req.file.originalname,
     };
+
+    await logAudit({
+      req,
+      action: 'OCR_SCAN',
+      entityType: 'ai',
+      newValues: { source_file: req.file.originalname, confidence: mockResults.confidence },
+    });
 
     res.json(mockResults);
   } catch (err) { next(err); }

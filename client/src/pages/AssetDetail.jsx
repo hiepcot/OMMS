@@ -22,6 +22,8 @@ const ACTION_ICONS = {
   DECOMMISSION: { icon: 'delete_sweep', color: 'var(--warning)' },
   CHECKOUT: { icon: 'assignment_ind', color: 'var(--success)' },
   CHECKIN: { icon: 'assignment_return', color: 'var(--warning)' },
+  ASSIGN: { icon: 'assignment_ind', color: 'var(--success)' },
+  UNASSIGN: { icon: 'assignment_return', color: 'var(--warning)' },
   BULK_STATUS_UPDATE: { icon: 'tune', color: 'var(--primary)' },
   BULK_ASSIGN: { icon: 'group_work', color: 'var(--primary)' },
 };

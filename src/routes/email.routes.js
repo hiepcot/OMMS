@@ -16,6 +16,7 @@ const router = require('express').Router();
 const db = require('../config/database');
 const { authenticate, authorize } = require('../middleware/auth');
 const { sendTestEmail } = require('../services/email.service');
+const { logAudit } = require('../utils/helpers');
 
 router.use(authenticate);
 router.use(authorize('SuperAdmin'));
@@ -66,15 +67,14 @@ router.put('/config', async (req, res, next) => {
       await db('system_email_config').insert(payload);
     }
 
-    // Audit log
-    await db('audit_logs').insert({
-      user_id: req.user.id,
+    await logAudit({
+      req,
       action: 'UPDATE',
-      entity_type: 'email_config',
-      entity_id: '1',
-      new_values: JSON.stringify({ ...payload, smtp_pass: '[REDACTED]' }),
-      ip_address: req.ip,
-    }).catch(() => {});
+      entityType: 'email_config',
+      entityId: existing?.id || null,
+      oldValues: existing ? { ...existing, smtp_pass: existing.smtp_pass ? '[REDACTED]' : null } : null,
+      newValues: { ...payload, smtp_pass: payload.smtp_pass ? '[REDACTED]' : undefined },
+    });
 
     res.json({ message: 'Email configuration saved successfully' });
   } catch (err) { next(err); }
@@ -87,6 +87,12 @@ router.post('/config/test', async (req, res, next) => {
     if (!to) return res.status(400).json({ error: 'Recipient email is required' });
 
     const result = await sendTestEmail({ to });
+    await logAudit({
+      req,
+      action: 'TEST',
+      entityType: 'email_config',
+      newValues: { to, consoleMode: !!result.consoleMode, messageId: result.messageId || null },
+    });
 
     res.json({
       message: result.consoleMode
@@ -132,6 +138,7 @@ router.post('/recipients', async (req, res, next) => {
       created_by: req.user.id,
     }).returning('*');
 
+    await logAudit({ req, action: 'CREATE', entityType: 'email_recipient', entityId: recipient.id, newValues: recipient });
     res.status(201).json({ data: recipient, message: 'Recipient added successfully' });
   } catch (err) {
     if (err.code === '23505') return res.status(409).json({ error: 'This email is already in the recipient list' });
@@ -143,12 +150,15 @@ router.post('/recipients', async (req, res, next) => {
 router.put('/recipients/:id', async (req, res, next) => {
   try {
     const { name, is_active, notify_eol, notify_sys } = req.body;
+    const old = await db('email_recipients').where({ id: req.params.id }).first();
+    if (!old) return res.status(404).json({ error: 'Recipient not found' });
+
     const [updated] = await db('email_recipients')
       .where({ id: req.params.id })
       .update({ name, is_active, notify_eol, notify_sys })
       .returning('*');
 
-    if (!updated) return res.status(404).json({ error: 'Recipient not found' });
+    await logAudit({ req, action: 'UPDATE', entityType: 'email_recipient', entityId: req.params.id, oldValues: old, newValues: updated });
     res.json({ data: updated, message: 'Recipient updated' });
   } catch (err) { next(err); }
 });
@@ -156,8 +166,12 @@ router.put('/recipients/:id', async (req, res, next) => {
 // DELETE /api/email/recipients/:id
 router.delete('/recipients/:id', async (req, res, next) => {
   try {
+    const old = await db('email_recipients').where({ id: req.params.id }).first();
+    if (!old) return res.status(404).json({ error: 'Recipient not found' });
+
     const deleted = await db('email_recipients').where({ id: req.params.id }).del();
     if (!deleted) return res.status(404).json({ error: 'Recipient not found' });
+    await logAudit({ req, action: 'DELETE', entityType: 'email_recipient', entityId: req.params.id, oldValues: old });
     res.json({ message: 'Recipient removed' });
   } catch (err) { next(err); }
 });

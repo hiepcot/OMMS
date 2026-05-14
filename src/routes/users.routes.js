@@ -62,6 +62,15 @@ router.post('/', async (req, res, next) => {
       .insert({ name, email, password_hash, role: role || 'User', department_id: department_id || null, status: status || 'Active', factory_id: targetFactoryId })
       .returning(['id', 'name', 'email', 'role', 'status', 'factory_id']);
 
+    await logAudit({
+      req,
+      factoryId: targetFactoryId,
+      action: 'CREATE',
+      entityType: 'user',
+      entityId: user.id,
+      newValues: user,
+    });
+
     res.status(201).json(user);
   } catch (err) { next(err); }
 });
@@ -69,6 +78,9 @@ router.post('/', async (req, res, next) => {
 // PUT /api/users/:id
 router.put('/:id', async (req, res, next) => {
   try {
+    const existing = await factoryScope(db('users'), req).where({ id: req.params.id }).whereNull('deleted_at').first();
+    if (!existing) return res.status(404).json({ error: 'User not found' });
+
     const updates = {};
     ['name', 'email', 'role', 'department_id', 'status', 'avatar_url', 'factory_id'].forEach((f) => {
       if (req.body[f] !== undefined) updates[f] = req.body[f] || null;
@@ -81,6 +93,17 @@ router.put('/:id', async (req, res, next) => {
     }
 
     const [user] = await factoryScope(db('users'), req).where({ id: req.params.id }).update(updates).returning('*');
+
+    await logAudit({
+      req,
+      factoryId: user.factory_id,
+      action: 'UPDATE',
+      entityType: 'user',
+      entityId: user.id,
+      oldValues: existing,
+      newValues: user,
+    });
+
     res.json(user);
   } catch (err) { next(err); }
 });
@@ -90,7 +113,21 @@ router.put('/:id/reset-password', async (req, res, next) => {
   try {
     const bcrypt = require('bcryptjs');
     const password_hash = await bcrypt.hash('changeme', 10);
+    const existing = await factoryScope(db('users'), req).where({ id: req.params.id }).whereNull('deleted_at').first();
+    if (!existing) return res.status(404).json({ error: 'User not found' });
+
     await factoryScope(db('users'), req).where({ id: req.params.id }).update({ password_hash });
+
+    await logAudit({
+      req,
+      factoryId: existing.factory_id,
+      action: 'UPDATE',
+      entityType: 'user',
+      entityId: existing.id,
+      oldValues: { password_hash: '[redacted]' },
+      newValues: { password_reset: true },
+    });
+
     res.json({ message: 'Password reset to "changeme"' });
   } catch (err) { next(err); }
 });
@@ -118,6 +155,15 @@ router.delete('/:id', async (req, res, next) => {
       return res.status(400).json({ error: 'Không thể offboard chính mình' });
     }
 
+    const existingUser = await factoryScope(db('users').transacting(trx), req)
+      .where({ id: userId })
+      .whereNull('deleted_at')
+      .first();
+    if (!existingUser) {
+      await trx.rollback();
+      return res.status(404).json({ error: 'User not found' });
+    }
+
     // 1. Get all assigned assets
     const assets = await factoryScope(db('assets').transacting(trx), req)
       .where({ assigned_user_id: userId })
@@ -143,9 +189,23 @@ router.delete('/:id', async (req, res, next) => {
     }
 
     // 3. Update user to Inactive and set deleted_at
-    await factoryScope(db('users').transacting(trx), req)
+    const [updatedUser] = await factoryScope(db('users').transacting(trx), req)
       .where({ id: userId })
-      .update({ deleted_at: new Date(), status: 'Inactive' });
+      .update({ deleted_at: new Date(), status: 'Inactive' })
+      .returning('*');
+
+    if (updatedUser) {
+      await logAudit({
+        req,
+        db: trx,
+        factoryId: updatedUser.factory_id,
+        action: 'DELETE',
+        entityType: 'user',
+        entityId: updatedUser.id,
+        oldValues: existingUser,
+        newValues: { id: updatedUser.id, status: 'Inactive', deleted_at: updatedUser.deleted_at },
+      });
+    }
 
     await trx.commit();
     res.json({ message: 'User offboarded successfully', assets_recovered: assets.length });
@@ -156,4 +216,3 @@ router.delete('/:id', async (req, res, next) => {
 });
 
 module.exports = router;
-

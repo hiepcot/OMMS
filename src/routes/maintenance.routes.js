@@ -2,15 +2,14 @@ const router = require('express').Router();
 const db     = require('../config/database');
 const { authenticate, authorize } = require('../middleware/auth');
 const { factoryScope } = require('../middleware/factory');
+const { logAudit } = require('../utils/helpers');
 
 router.use(authenticate);
 
 // ─── Dashboard Stats ─────────────────────────────────────────────────────────
 router.get('/stats', async (req, res, next) => {
   try {
-    const fid = req.factoryId;
-    const [woStats] = await db('work_orders')
-      .where('factory_id', fid)
+    const [woStats] = await factoryScope(db('work_orders'), req, 'work_orders')
       .select(
         db.raw("COUNT(*) as total"),
         db.raw("COUNT(*) FILTER (WHERE status='Pending') as pending"),
@@ -19,8 +18,8 @@ router.get('/stats', async (req, res, next) => {
         db.raw("COUNT(*) FILTER (WHERE priority='Critical' AND status NOT IN ('Completed','Cancelled')) as critical"),
         db.raw("COALESCE(SUM(cost),0) as total_cost")
       );
-    const [schedStats] = await db('maintenance_schedules')
-      .where({ factory_id: fid, is_active: true })
+    const [schedStats] = await factoryScope(db('maintenance_schedules'), req, 'maintenance_schedules')
+      .where({ is_active: true })
       .select(
         db.raw("COUNT(*) as total"),
         db.raw("COUNT(*) FILTER (WHERE next_run_date <= CURRENT_DATE) as overdue")
@@ -29,8 +28,7 @@ router.get('/stats', async (req, res, next) => {
     // Incidents stats (safe if table doesn't exist yet)
     let incidentStats = { total: 0, open: 0 };
     try {
-      const [is] = await db('incidents')
-        .where('factory_id', fid)
+      const [is] = await factoryScope(db('incidents'), req, 'incidents')
         .select(
           db.raw("COUNT(*) as total"),
           db.raw("COUNT(*) FILTER (WHERE status='Open') as open")
@@ -88,6 +86,7 @@ router.post('/work-orders', authorize('SuperAdmin','Admin','SuperUser'), async (
       created_by: req.user.id
     }).returning('*');
 
+    await logAudit({ req, action: 'CREATE', entityType: 'work_order', entityId: wo.id, newValues: wo });
     res.status(201).json(wo);
   } catch (err) { next(err); }
 });
@@ -113,22 +112,37 @@ router.put('/work-orders/:id', authorize('SuperAdmin','Admin','SuperUser'), asyn
     if (parts_used !== undefined)     updates.parts_used = parts_used;
     if (resolution !== undefined)     updates.resolution = resolution;
 
-    const [wo] = await db('work_orders')
-      .where({ id: req.params.id, factory_id: req.factoryId })
-      .update(updates).returning('*');
-    
-    if (status === 'Completed') {
-       const w = await db('work_orders').where({ id: req.params.id }).first();
-       await db('assets').where({ id: w.asset_id }).update({ current_status: 'Active' });
-    }
+    const wo = await db.transaction(async trx => {
+      const existing = await trx('work_orders')
+        .where({ id: req.params.id, factory_id: req.factoryId })
+        .first();
+      if (!existing) return null;
 
+      const [updated] = await trx('work_orders')
+        .where({ id: req.params.id, factory_id: req.factoryId })
+        .update(updates).returning('*');
+
+      if (updated && status === 'Completed') {
+        await trx('assets')
+          .where({ id: updated.asset_id, factory_id: req.factoryId })
+          .update({ current_status: 'Active', updated_at: new Date() });
+      }
+
+      await logAudit({ req, db: trx, action: 'UPDATE', entityType: 'work_order', entityId: req.params.id, oldValues: existing, newValues: updated });
+      return updated;
+    });
+
+    if (!wo) return res.status(404).json({ error: 'Work order not found' });
     res.json(wo);
   } catch (err) { next(err); }
 });
 
 router.delete('/work-orders/:id', authorize('SuperAdmin','Admin'), async (req, res, next) => {
   try {
+    const existing = await db('work_orders').where({ id: req.params.id, factory_id: req.factoryId }).first();
+    if (!existing) return res.status(404).json({ error: 'Work order not found' });
     await db('work_orders').where({ id: req.params.id, factory_id: req.factoryId }).del();
+    await logAudit({ req, action: 'DELETE', entityType: 'work_order', entityId: req.params.id, oldValues: existing });
     res.json({ success: true });
   } catch (err) { next(err); }
 });
@@ -136,6 +150,11 @@ router.delete('/work-orders/:id', authorize('SuperAdmin','Admin'), async (req, r
 // ─── WO Comments ─────────────────────────────────────────────────────────────
 router.get('/work-orders/:id/comments', async (req, res, next) => {
   try {
+    const workOrder = await factoryScope(db('work_orders'), req, 'work_orders')
+      .where({ id: req.params.id })
+      .first('id');
+    if (!workOrder) return res.status(404).json({ error: 'Work order not found' });
+
     const comments = await db('wo_comments')
       .where('work_order_id', req.params.id)
       .select('wo_comments.*', 'users.name as user_name')
@@ -149,11 +168,17 @@ router.post('/work-orders/:id/comments', async (req, res, next) => {
   try {
     const { comment } = req.body;
     if (!comment) return res.status(400).json({ error: 'Comment required' });
+    const workOrder = await factoryScope(db('work_orders'), req, 'work_orders')
+      .where({ id: req.params.id })
+      .first('id');
+    if (!workOrder) return res.status(404).json({ error: 'Work order not found' });
+
     const [c] = await db('wo_comments').insert({
       work_order_id: req.params.id,
       user_id: req.user.id,
       comment
     }).returning('*');
+    await logAudit({ req, action: 'CREATE', entityType: 'work_order_comment', entityId: c.id, newValues: c });
     res.status(201).json(c);
   } catch(err) { next(err); }
 });
@@ -185,6 +210,7 @@ router.post('/schedules', authorize('SuperAdmin','Admin','SuperUser'), async (re
       created_by: req.user.id
     }).returning('*');
 
+    await logAudit({ req, action: 'CREATE', entityType: 'maintenance_schedule', entityId: sched.id, newValues: sched });
     res.status(201).json(sched);
   } catch (err) { next(err); }
 });
@@ -198,16 +224,25 @@ router.put('/schedules/:id', authorize('SuperAdmin','Admin','SuperUser'), async 
     if (frequency_days !== undefined)  updates.frequency_days = frequency_days;
     if (next_run_date !== undefined)   updates.next_run_date = next_run_date;
 
+    const existing = await db('maintenance_schedules')
+      .where({ id: req.params.id, factory_id: req.factoryId })
+      .first();
+    if (!existing) return res.status(404).json({ error: 'Schedule not found' });
+
     const [s] = await db('maintenance_schedules')
       .where({ id: req.params.id, factory_id: req.factoryId })
       .update(updates).returning('*');
+    await logAudit({ req, action: 'UPDATE', entityType: 'maintenance_schedule', entityId: req.params.id, oldValues: existing, newValues: s });
     res.json(s);
   } catch (err) { next(err); }
 });
 
 router.delete('/schedules/:id', authorize('SuperAdmin','Admin'), async (req, res, next) => {
   try {
+    const existing = await db('maintenance_schedules').where({ id: req.params.id, factory_id: req.factoryId }).first();
+    if (!existing) return res.status(404).json({ error: 'Schedule not found' });
     await db('maintenance_schedules').where({ id: req.params.id, factory_id: req.factoryId }).update({ is_active: false });
+    await logAudit({ req, action: 'DELETE', entityType: 'maintenance_schedule', entityId: req.params.id, oldValues: existing, newValues: { is_active: false } });
     res.json({ success: true });
   } catch (err) { next(err); }
 });
@@ -244,6 +279,7 @@ router.post('/incidents', async (req, res, next) => {
       reported_by: req.user.id,
       factory_id: req.factoryId
     }).returning('*');
+    await logAudit({ req, action: 'CREATE', entityType: 'incident', entityId: inc.id, newValues: inc });
     res.status(201).json(inc);
   } catch(err) { next(err); }
 });
@@ -262,16 +298,25 @@ router.put('/incidents/:id', authorize('SuperAdmin','Admin','SuperUser'), async 
     if (root_cause !== undefined)       updates.root_cause = root_cause;
     if (downtime_minutes !== undefined) updates.downtime_minutes = downtime_minutes;
 
+    const existing = await db('incidents')
+      .where({ id: req.params.id, factory_id: req.factoryId })
+      .first();
+    if (!existing) return res.status(404).json({ error: 'Incident not found' });
+
     const [inc] = await db('incidents')
       .where({ id: req.params.id, factory_id: req.factoryId })
       .update(updates).returning('*');
+    await logAudit({ req, action: 'UPDATE', entityType: 'incident', entityId: req.params.id, oldValues: existing, newValues: inc });
     res.json(inc);
   } catch(err) { next(err); }
 });
 
 router.delete('/incidents/:id', authorize('SuperAdmin','Admin'), async (req, res, next) => {
   try {
+    const existing = await db('incidents').where({ id: req.params.id, factory_id: req.factoryId }).first();
+    if (!existing) return res.status(404).json({ error: 'Incident not found' });
     await db('incidents').where({ id: req.params.id, factory_id: req.factoryId }).del();
+    await logAudit({ req, action: 'DELETE', entityType: 'incident', entityId: req.params.id, oldValues: existing });
     res.json({ success: true });
   } catch(err) { next(err); }
 });
@@ -297,6 +342,7 @@ router.post('/checklists', authorize('SuperAdmin','Admin','SuperUser'), async (r
       title, description, category: category || 'General',
       factory_id: req.factoryId, created_by: req.user.id
     }).returning('*');
+    await logAudit({ req, action: 'CREATE', entityType: 'maintenance_checklist', entityId: cl.id, newValues: cl });
     res.status(201).json(cl);
   } catch(err) { next(err); }
 });
@@ -304,17 +350,33 @@ router.post('/checklists', authorize('SuperAdmin','Admin','SuperUser'), async (r
 router.put('/checklists/:id', authorize('SuperAdmin','Admin','SuperUser'), async (req, res, next) => {
   try {
     const { title, description, category } = req.body;
+    const existing = await db('maintenance_checklists')
+      .where({ id: req.params.id, factory_id: req.factoryId })
+      .first();
+    if (!existing) return res.status(404).json({ error: 'Checklist not found' });
+
     const [cl] = await db('maintenance_checklists')
       .where({ id: req.params.id, factory_id: req.factoryId })
       .update({ title, description, category }).returning('*');
+    await logAudit({ req, action: 'UPDATE', entityType: 'maintenance_checklist', entityId: req.params.id, oldValues: existing, newValues: cl });
     res.json(cl);
   } catch(err) { next(err); }
 });
 
 router.delete('/checklists/:id', authorize('SuperAdmin','Admin'), async (req, res, next) => {
   try {
-    await db('checklist_items').where('checklist_id', req.params.id).del();
-    await db('maintenance_checklists').where({ id: req.params.id, factory_id: req.factoryId }).del();
+    const existing = await db.transaction(async trx => {
+      const checklist = await trx('maintenance_checklists')
+        .where({ id: req.params.id, factory_id: req.factoryId })
+        .first();
+      if (!checklist) return null;
+
+      await trx('checklist_items').where('checklist_id', checklist.id).del();
+      await trx('maintenance_checklists').where({ id: checklist.id }).del();
+      await logAudit({ req, db: trx, action: 'DELETE', entityType: 'maintenance_checklist', entityId: checklist.id, oldValues: checklist });
+      return checklist;
+    });
+    if (!existing) return res.status(404).json({ error: 'Checklist not found' });
     res.json({ success: true });
   } catch(err) { next(err); }
 });
@@ -322,6 +384,11 @@ router.delete('/checklists/:id', authorize('SuperAdmin','Admin'), async (req, re
 // ─── Checklist Items ──────────────────────────────────────────────────────────
 router.get('/checklists/:id/items', async (req, res, next) => {
   try {
+    const checklist = await factoryScope(db('maintenance_checklists'), req, 'maintenance_checklists')
+      .where({ id: req.params.id })
+      .first('id');
+    if (!checklist) return res.status(404).json({ error: 'Checklist not found' });
+
     const items = await db('checklist_items')
       .where('checklist_id', req.params.id)
       .orderBy('sort_order', 'asc');
@@ -333,20 +400,33 @@ router.post('/checklists/:id/items', authorize('SuperAdmin','Admin','SuperUser')
   try {
     const { label } = req.body;
     if (!label) return res.status(400).json({ error: 'Label required' });
+    const checklist = await factoryScope(db('maintenance_checklists'), req, 'maintenance_checklists')
+      .where({ id: req.params.id })
+      .first('id');
+    if (!checklist) return res.status(404).json({ error: 'Checklist not found' });
+
     const count = await db('checklist_items').where('checklist_id', req.params.id).count('id as c').first();
     const [item] = await db('checklist_items').insert({
       checklist_id: req.params.id, label, sort_order: Number(count.c)
     }).returning('*');
+    await logAudit({ req, action: 'CREATE', entityType: 'checklist_item', entityId: item.id, newValues: item });
     res.status(201).json(item);
   } catch(err) { next(err); }
 });
 
 router.delete('/checklists/:id/items/:itemId', authorize('SuperAdmin','Admin','SuperUser'), async (req, res, next) => {
   try {
+    const checklist = await factoryScope(db('maintenance_checklists'), req, 'maintenance_checklists')
+      .where({ id: req.params.id })
+      .first('id');
+    if (!checklist) return res.status(404).json({ error: 'Checklist not found' });
+
+    const existing = await db('checklist_items').where({ id: req.params.itemId, checklist_id: req.params.id }).first();
+    if (!existing) return res.status(404).json({ error: 'Checklist item not found' });
     await db('checklist_items').where({ id: req.params.itemId, checklist_id: req.params.id }).del();
+    await logAudit({ req, action: 'DELETE', entityType: 'checklist_item', entityId: req.params.itemId, oldValues: existing });
     res.json({ success: true });
   } catch(err) { next(err); }
 });
 
 module.exports = router;
-

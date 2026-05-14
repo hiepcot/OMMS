@@ -47,8 +47,11 @@ export default function Requests() {
   const [obSubmitting, setObSubmitting] = useState(false)
   // IT Completion modal
   const [obCompleteModal, setObCompleteModal] = useState(null)
-  const [completeForm, setCompleteForm] = useState({ email:'', it_notes:'', software:{} })
+  const [completeForm, setCompleteForm] = useState({ email:'', it_notes:'', software:{}, assigned_asset_ids:[] })
   const [completing, setCompleting] = useState(false)
+  const [availableAssets, setAvailableAssets] = useState([])
+  const [availableAssetCount, setAvailableAssetCount] = useState(0)
+  const [availableAssetsLoading, setAvailableAssetsLoading] = useState(false)
   // Offboarding state
   const [offList, setOffList]           = useState([])
   const [offLoading, setOffLoading]     = useState(false)
@@ -58,6 +61,18 @@ export default function Requests() {
   const [offConfirmModal, setOffConfirmModal] = useState(null) // { req }
   const [offConfirming, setOffConfirming]     = useState(false)
   const [offForm, setOffForm] = useState({ full_name:'', offboard_email:'', department_name:'', offboard_reason:'', last_work_date:'' })
+  // Smart lookup state
+  const [offSearch, setOffSearch]       = useState('')
+  const [offSuggestions, setOffSuggestions] = useState([])
+  const [offLooking, setOffLooking]     = useState(false)
+  const [offAssets, setOffAssets]       = useState([])      // assets to reclaim
+  const [offAssetLoading, setOffAssetLoading] = useState(false)
+  const [offPersonnelAsset, setOffPersonnelAsset] = useState(null)
+  const [offUserFound, setOffUserFound] = useState(false)
+  const [offRosterId, setOffRosterId]   = useState(null)  // staff_roster.id FK
+  // IT confirm modal — asset list
+  const [offConfirmAssets, setOffConfirmAssets]         = useState([])
+  const [offConfirmAssetLoading, setOffConfirmAssetLoading] = useState(false)
 
   const load = useCallback(async () => {
     try {
@@ -84,6 +99,44 @@ export default function Requests() {
   }, [])
   useEffect(() => { loadOff() }, [loadOff])
 
+  useEffect(() => {
+    if (!obSelected || obSelected.status === 'Completed') {
+      setAvailableAssetCount(0)
+      return
+    }
+
+    api.getAssignableOnboardingAssets()
+      .then(rows => setAvailableAssetCount(Array.isArray(rows) ? rows.length : 0))
+      .catch(() => setAvailableAssetCount(0))
+  }, [obSelected])
+
+  useEffect(() => {
+    if (!obCompleteModal) {
+      setAvailableAssets([])
+      return
+    }
+
+    setAvailableAssetsLoading(true)
+    api.getAssignableOnboardingAssets()
+      .then(rows => {
+        const list = Array.isArray(rows) ? rows : []
+        setAvailableAssetCount(list.length)
+        setAvailableAssets(list)
+      })
+      .catch(() => setAvailableAssets([]))
+      .finally(() => setAvailableAssetsLoading(false))
+  }, [obCompleteModal])
+
+  // Load asset list when IT opens the confirm modal
+  useEffect(() => {
+    if (!offConfirmModal?.req?.offboard_email) { setOffConfirmAssets([]); return }
+    setOffConfirmAssetLoading(true)
+    api.getAssetsByEmail(offConfirmModal.req.offboard_email)
+      .then(r => setOffConfirmAssets(r.assets || []))
+      .catch(() => setOffConfirmAssets([]))
+      .finally(() => setOffConfirmAssetLoading(false))
+  }, [offConfirmModal])
+
   async function handleObCreate(e) {
     e.preventDefault(); setObSubmitting(true)
     try {
@@ -100,8 +153,16 @@ export default function Requests() {
     catch(err){ showToast('❌ '+err.message,'error') }
   }
   function openCompleteModal(req) {
+    if (req.status === 'Completed') return
+    const requestedSoftware = typeof req.software_requirements === 'string'
+      ? JSON.parse(req.software_requirements || '[]')
+      : (req.software_requirements || [])
+    const softwareState = Object.fromEntries(
+      requestedSoftware.filter(Boolean).map(sw => [sw, true])
+    )
     setObCompleteModal({ req })
-    setCompleteForm({ email:'', it_notes: req.it_notes||'', software:{} })
+    // Pre-fill email from manager_email if available
+    setCompleteForm({ email: req.email || '', it_notes: req.it_notes||'', software: softwareState, assigned_asset_ids:[] })
     setObSelected(null)
   }
   async function handleComplete(e) {
@@ -113,11 +174,13 @@ export default function Requests() {
       await api.completeEmployeeRequest(obCompleteModal.req.id, {
         email: completeForm.email,
         provisioned_software: provisionedSw,
+        assigned_asset_ids: completeForm.assigned_asset_ids,
         it_notes: completeForm.it_notes,
       })
       showToast('✅ ' + t('employee.obCompleteMsg'),'success')
       setObCompleteModal(null)
       loadOb()
+      loadOff()
     } catch(err){ showToast('❌ '+err.message,'error') }
     finally { setCompleting(false) }
   }
@@ -304,14 +367,23 @@ export default function Requests() {
                     {(typeof obSelected.software_requirements==='string'?JSON.parse(obSelected.software_requirements):(obSelected.software_requirements||[])).map(sw=><span key={sw} style={{fontSize:'0.75rem',padding:'4px 10px',background:'var(--primary-container)',color:'var(--primary)',borderRadius:4}}>✅ {sw}</span>)}
                   </div>
                   {obSelected.other_requirements && <div style={{marginBottom:20}}><div style={{fontSize:'0.75rem',color:'var(--text-muted)',marginBottom:4}}>{t('employee.other')}:</div><div style={{fontSize:'0.85rem',background:'var(--surface-1)',border:'1px solid var(--border)',padding:10,borderRadius:6}}>{obSelected.other_requirements}</div></div>}
-                  {isIT && (
+                  {isIT && obSelected.status !== 'Completed' && (
                     <div style={{borderTop:'1px solid var(--border)',paddingTop:16}}>
                       <div className="form-group"><label className="form-label">{t('employee.itNotes')}</label><textarea id="ob-it-notes" className="form-textarea" rows={3} defaultValue={obSelected.it_notes} placeholder="..."/></div>
+                      <div style={{marginBottom:12,padding:'10px 12px',borderRadius:8,background:'rgba(96,165,250,0.08)',border:'1px solid rgba(96,165,250,0.2)',fontSize:'0.8rem',color:'var(--text-muted)',lineHeight:1.6}}>
+                        <strong style={{color:'#60a5fa'}}>Unassigned devices available:</strong> {availableAssetCount}
+                        <br/>
+                        Device assignment is in the next step after clicking <strong>Complete &amp; Provision Account</strong>.
+                      </div>
                       <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
                         <button className="btn btn-sm" style={{background:'rgba(96,165,250,0.1)',color:'#60a5fa',border:'1px solid rgba(96,165,250,0.2)'}} onClick={()=>handleObStatus(obSelected.id,'In Progress',document.getElementById('ob-it-notes').value)}>🔄 {t('employee.inProgress')}</button>
                         <button className="btn btn-sm" style={{background:'rgba(78,222,163,0.15)',color:'#4edea3',border:'1px solid rgba(78,222,163,0.3)',fontWeight:600}} onClick={()=>openCompleteModal(obSelected)}>✅ {t('employee.provisionAccount')}</button>
-                        <button className="btn btn-sm" style={{background:'rgba(248,113,113,0.1)',color:'#f87171',border:'1px solid rgba(248,113,113,0.2)'}} onClick={()=>handleObDelete(obSelected.id)}>🗑 {t('users.actions.delete') || 'Delete'}</button>
                       </div>
+                    </div>
+                  )}
+                  {obSelected.status === 'Completed' && (
+                    <div style={{marginTop:20, padding:'12px', background:'rgba(78,222,163,0.1)', color:'#4edea3', borderRadius:8, textAlign:'center', fontWeight:600}}>
+                      ✅ {t('employee.obCompleteMsg')}
                     </div>
                   )}
                 </div>
@@ -339,8 +411,8 @@ export default function Requests() {
                       <div><span style={{color:'var(--text-muted)',fontSize:'0.7rem'}}>{t('employee.startDate')}</span><div>{obCompleteModal.req.start_date ? new Date(obCompleteModal.req.start_date).toLocaleDateString(t('common.locale')||'en-US') : '—'}</div></div>
                     </div>
                     <div className="form-group">
-                      <label className="form-label">📧 {t('employee.managerEmail')} <span className="required">*</span></label>
-                      <input type="email" className="form-input" required placeholder="ten.ho@company.com" value={completeForm.email} onChange={e=>setCompleteForm(f=>({...f,email:e.target.value}))}/>
+                      <label className="form-label">📧 Company Email <span className="required">*</span></label>
+                      <input type="email" className="form-input" required placeholder="new.employee@company.com" value={completeForm.email} onChange={e=>setCompleteForm(f=>({...f,email:e.target.value}))}/>
                       <p style={{margin:'4px 0 0',fontSize:'0.75rem',color:'var(--text-muted)'}}>💡 {t('users.defaultPass') || 'Default password'}: <strong>changeme</strong></p>
                     </div>
                     <div className="form-group">
@@ -355,14 +427,50 @@ export default function Requests() {
                       </div>
                     </div>
                     <div className="form-group">
+                      <label className="form-label">💻 Assigned Assets</label>
+                      <div style={{background:'var(--surface-2)',padding:12,borderRadius:8,border:'1px solid var(--border)',maxHeight:220,overflowY:'auto'}}>
+                        {availableAssetsLoading ? (
+                          <div style={{display:'flex',alignItems:'center',gap:8,fontSize:'0.82rem',color:'var(--text-muted)'}}>
+                            <div className="spinner" style={{width:14,height:14,borderWidth:2}}/>
+                            Loading available assets...
+                          </div>
+                        ) : availableAssets.length === 0 ? (
+                          <div style={{fontSize:'0.82rem',color:'var(--text-muted)'}}>No unassigned assets available.</div>
+                        ) : (
+                          <div style={{display:'grid',gap:8}}>
+                            {availableAssets.map(asset => (
+                              <label key={asset.id} style={{display:'flex',alignItems:'flex-start',gap:10,fontSize:'0.82rem',cursor:'pointer'}}>
+                                <input
+                                  type="checkbox"
+                                  checked={completeForm.assigned_asset_ids.includes(asset.id)}
+                                  onChange={() => setCompleteForm(f => ({
+                                    ...f,
+                                    assigned_asset_ids: f.assigned_asset_ids.includes(asset.id)
+                                      ? f.assigned_asset_ids.filter(id => id !== asset.id)
+                                      : [...f.assigned_asset_ids, asset.id],
+                                  }))}
+                                />
+                                <span>
+                                  <strong>{asset.name}</strong>
+                                  <span style={{display:'block',fontSize:'0.72rem',color:'var(--text-muted)'}}>
+                                    {asset.asset_tag || 'No tag'}{asset.category_name ? ` · ${asset.category_name}` : ''}{asset.department_name ? ` · ${asset.department_name}` : ''}
+                                  </span>
+                                </span>
+                              </label>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
+                    <div className="form-group">
                       <label className="form-label">📝 {t('employee.itNotes')}</label>
                       <textarea className="form-textarea" rows={3} placeholder="..." value={completeForm.it_notes} onChange={e=>setCompleteForm(f=>({...f,it_notes:e.target.value}))}/>
                     </div>
                     <div style={{padding:'10px 14px',borderRadius:8,background:'rgba(78,222,163,0.07)',border:'1px solid rgba(78,222,163,0.2)',fontSize:'0.8rem',color:'var(--text-muted)',lineHeight:1.6}}>
                       <strong style={{color:'#4edea3'}}>🔄 {t('employee.autoActions')}</strong><br/>
-                      • {t('employee.lockAccount')}<br/>
-                      • {t('employee.revokeLicense')}<br/>
-                      • {t('employee.markInactive')}
+                      • {t('employee.createAccount') || 'Tạo tài khoản hệ thống'}<br/>
+                      • {t('employee.assignLicense') || 'Gán license phần mềm'}<br/>
+                      • {t('employee.addToRoster') || 'Thêm vào danh sách nhân sự'}
                     </div>
                   </div>
                   <div className="modal-footer">
@@ -711,54 +819,165 @@ export default function Requests() {
             </div>
           )}
 
-          {/* Create Offboard Request Modal */}
+          {/* Create Offboard Request Modal — Smart Employee Lookup */}
           {offShowForm && (
             <div className="modal-overlay" onClick={()=>setOffShowForm(false)}>
-              <div className="modal-container" onClick={e=>e.stopPropagation()} style={{maxWidth:520}}>
+              <div className="modal-container" onClick={e=>e.stopPropagation()} style={{maxWidth:580,maxHeight:'92vh',overflowY:'auto'}}>
                 <div className="modal-header">
-                  <div><div className="modal-title">🚪 Tạo yêu cầu Offboarding</div><div className="modal-subtitle">Yêu cầu thu hồi tài khoản và thiết bị khi nhân viên nghỉ việc</div></div>
+                  <div><div className="modal-title">🚪 Tạo yêu cầu Offboarding</div><div className="modal-subtitle">Tìm kiếm nhân viên — hệ thống tự tìm thiết bị cần thu hồi</div></div>
                   <button className="modal-close" onClick={()=>setOffShowForm(false)}><span className="material-symbols-outlined">close</span></button>
                 </div>
                 <form onSubmit={async e=>{
                   e.preventDefault(); setOffSubmitting(true)
                   try {
-                    await api.createEmployeeRequest({ type:'offboarding', ...offForm })
+                    await api.createEmployeeRequest({ type:'offboarding', ...offForm, roster_id: offRosterId })
                     showToast('✅ ' + t('employee.sendSuccess'),'success')
                     setOffShowForm(false)
+                    setOffSearch(''); setOffSuggestions([]); setOffAssets([]); setOffPersonnelAsset(null); setOffUserFound(false); setOffRosterId(null)
                     setOffForm({full_name:'',offboard_email:'',department_name:'',offboard_reason:'',last_work_date:''})
                     loadOff()
                   } catch(err){ showToast('❌ '+err.message,'error') }
                   finally { setOffSubmitting(false) }
                 }}>
-                  <div className="modal-body" style={{display:'flex',flexDirection:'column',gap:14}}>
-                    <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:14}}>
-                      <div className="form-group" style={{gridColumn:'1/-1'}}>
-                        <label>{t('employee.fullName')}</label>
-                        <input className="form-control" value={offForm.full_name} onChange={e=>setOffForm({...offForm,full_name:e.target.value})} required placeholder="e.g. Nguyễn Văn A" />
+                  <div className="modal-body" style={{display:'flex',flexDirection:'column',gap:16}}>
+
+                    {/* ── Step 1: Employee Search ── */}
+                    <div className="form-group" style={{position:'relative'}}>
+                      <label className="form-label">🔍 Tìm kiếm nhân viên (tên hoặc email) <span className="required">*</span></label>
+                      <input
+                        className="form-input"
+                        value={offSearch}
+                        placeholder="Nhập tên hoặc email..."
+                        autoComplete="off"
+                        onChange={async e => {
+                          const val = e.target.value
+                          setOffSearch(val)
+                          setOffAssets([]); setOffPersonnelAsset(null); setOffUserFound(false)
+                          setOffForm(f => ({ ...f, full_name: val, offboard_email: '' }))
+                          if (val.length >= 2) {
+                            setOffLooking(true)
+                            try { const r = await api.lookupEmployee(val); setOffSuggestions(r) }
+                            catch { setOffSuggestions([]) }
+                            finally { setOffLooking(false) }
+                          } else { setOffSuggestions([]) }
+                        }}
+                      />
+                      {/* Suggestions dropdown */}
+                      {(offLooking || offSuggestions.length > 0 || (offSearch.length >= 2 && !offLooking && offSuggestions.length === 0)) && (
+                        <div style={{position:'absolute',top:'100%',left:0,right:0,zIndex:999,background:'var(--surface-1)',border:'1px solid var(--border)',borderRadius:8,boxShadow:'0 8px 24px rgba(0,0,0,0.3)',maxHeight:220,overflowY:'auto'}}>
+                          {offLooking && <div style={{padding:'12px 14px',fontSize:'0.82rem',color:'var(--text-muted)',display:'flex',alignItems:'center',gap:8}}><div className="spinner" style={{width:14,height:14,borderWidth:2}}/> {t('common.searching') || 'Đang tìm...'}</div>}
+                          {!offLooking && offSearch.length >= 2 && offSuggestions.length === 0 && (
+                            <div style={{padding:'12px 14px',fontSize:'0.82rem',color:'var(--text-muted)',textAlign:'center'}}>❌ {t('common.noResults') || 'Không tìm thấy nhân viên nào'}</div>
+                          )}
+                          {offSuggestions.map((s,i) => (
+                            <div key={i}
+                              onClick={async () => {
+                                // Chọn từ suggestions → lưu roster_id nếu có
+                                setOffRosterId(s.roster_id || null)
+                                setOffSearch(s.full_name || s.email)
+                                setOffSuggestions([])
+                                setOffForm(f => ({ ...f,
+                                  full_name: s.full_name || '',
+                                  offboard_email: s.email || '',
+                                  department_name: s.department_name || '',
+                                }))
+                                // Auto-load assets
+                                if (s.email) {
+                                  setOffAssetLoading(true)
+                                  try {
+                                    const r = await api.getAssetsByEmail(s.email)
+                                    setOffAssets(r.assets || [])
+                                    setOffPersonnelAsset(r.personnelAsset || null)
+                                    setOffUserFound(r.userFound)
+                                  } catch { setOffAssets([]) }
+                                  finally { setOffAssetLoading(false) }
+                                }
+                              }}
+                              style={{padding:'10px 14px',cursor:'pointer',borderBottom:'1px solid var(--border)',display:'flex',justifyContent:'space-between',alignItems:'center'}}
+                              onMouseEnter={e=>e.currentTarget.style.background='var(--surface-2)'}
+                              onMouseLeave={e=>e.currentTarget.style.background='transparent'}
+                            >
+                              <div>
+                                <div style={{fontWeight:600,fontSize:'0.875rem'}}>{s.full_name}</div>
+                                <div style={{fontSize:'0.75rem',color:'var(--text-muted)'}}>{s.email} {s.department_name && `· ${s.department_name}`}</div>
+                              </div>
+                              <span style={{fontSize:'0.65rem',padding:'2px 6px',borderRadius:4,background:'var(--surface-2)',color:'var(--text-muted)'}}>{s.source==='staff_roster'?'Staff':'User'}</span>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Auto-filled employee info */}
+                    {offForm.offboard_email && (
+                      <div style={{background:'var(--surface-2)',borderRadius:8,padding:'12px 14px',fontSize:'0.82rem',display:'grid',gridTemplateColumns:'1fr 1fr',gap:8}}>
+                        <div><span style={{color:'var(--text-muted)',fontSize:'0.7rem'}}>Họ tên</span><div style={{fontWeight:600}}>{offForm.full_name||'—'}</div></div>
+                        <div><span style={{color:'var(--text-muted)',fontSize:'0.7rem'}}>Email</span><div className="mono" style={{color:'var(--primary)'}}>{offForm.offboard_email}</div></div>
+                        <div style={{gridColumn:'1/-1'}}><span style={{color:'var(--text-muted)',fontSize:'0.7rem'}}>Phòng ban</span><div>{offForm.department_name||'—'}</div></div>
+                        {!offUserFound && <div style={{gridColumn:'1/-1',color:'#fbbf24',fontSize:'0.75rem'}}>⚠️ Nhân viên chưa có tài khoản hệ thống</div>}
+                      </div>
+                    )}
+
+                    {/* ── Step 2: Asset Preview ── */}
+                    {offAssetLoading && <div style={{display:'flex',alignItems:'center',gap:8,color:'var(--text-muted)',fontSize:'0.82rem'}}><div className="spinner" style={{width:14,height:14,borderWidth:2}}/> Đang tải danh sách thiết bị...</div>}
+
+                    {offForm.offboard_email && !offAssetLoading && (
+                      <div style={{border:'1px solid var(--border)',borderRadius:8,overflow:'hidden'}}>
+                        <div style={{padding:'8px 14px',background:'var(--surface-2)',fontWeight:600,fontSize:'0.82rem',display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+                          <span>📦 Thiết bị cần thu hồi</span>
+                          <span style={{fontWeight:400,color:offAssets.length>0?'#f87171':'#4edea3',fontSize:'0.75rem'}}>{offAssets.length} thiết bị</span>
+                        </div>
+                        {offAssets.length === 0
+                          ? <div style={{padding:'16px 14px',fontSize:'0.82rem',color:'var(--text-muted)',textAlign:'center'}}>✅ Không có thiết bị nào đang được giao</div>
+                          : <div style={{maxHeight:160,overflowY:'auto'}}>
+                              {offAssets.map(a => (
+                                <div key={a.id} style={{padding:'8px 14px',borderBottom:'1px solid var(--border)',display:'grid',gridTemplateColumns:'1fr auto',gap:8,alignItems:'center',fontSize:'0.82rem'}}>
+                                  <div>
+                                    <div style={{fontWeight:500}}>{a.name}</div>
+                                    <div style={{fontSize:'0.7rem',color:'var(--text-muted)'}}>{a.category_name} {a.asset_tag && `· ${a.asset_tag}`} {a.serial_number && `· S/N: ${a.serial_number}`}</div>
+                                  </div>
+                                  <span style={{fontSize:'0.65rem',padding:'2px 6px',borderRadius:4,background:'rgba(248,113,113,0.1)',color:'#f87171'}}>Cần thu hồi</span>
+                                </div>
+                              ))}
+                            </div>
+                        }
+                        {offPersonnelAsset && (
+                          <div style={{padding:'8px 14px',borderTop:'1px solid var(--border)',fontSize:'0.78rem',color:'#fbbf24',display:'flex',alignItems:'center',gap:6}}>
+                            <span className="material-symbols-outlined" style={{fontSize:14}}>badge</span>
+                            Hồ sơ nhân viên sẽ được chuyển sang trạng thái <strong>Terminated</strong>
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    {/* Additional fields */}
+                    <div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:12}}>
+                      <div className="form-group">
+                        <label className="form-label">{t('employee.lastWorkDate')} <span className="required">*</span></label>
+                        <input className="form-input" type="date" value={offForm.last_work_date} onChange={e=>setOffForm({...offForm,last_work_date:e.target.value})} required />
                       </div>
                       <div className="form-group">
-                        <label>{t('employee.lastWorkDate')}</label>
-                        <input className="form-control" type="date" value={offForm.last_work_date} onChange={e=>setOffForm({...offForm,last_work_date:e.target.value})} required />
-                      </div>
-                      <div className="form-group">
-                        <label>MS 365 Email</label>
-                        <input className="form-control" value={offForm.offboard_email} onChange={e=>setOffForm({...offForm,offboard_email:e.target.value})} required placeholder="email@company.com" />
-                      </div>
-                      <div className="form-group" style={{gridColumn:'1/-1'}}>
-                        <label>{t('employee.offboardReason')}</label>
-                        <textarea className="form-control" rows={3} value={offForm.offboard_reason} onChange={e=>setOffForm({...offForm,offboard_reason:e.target.value})} placeholder="..." />
+                        <label className="form-label">Email (nếu chưa tự điền)</label>
+                        <input className="form-input" type="email" value={offForm.offboard_email} onChange={e=>setOffForm({...offForm,offboard_email:e.target.value})} placeholder="email@company.com" />
                       </div>
                     </div>
-                    <div style={{padding:'10px 14px',borderRadius:8,background:'rgba(248,113,113,0.07)',border:'1px solid rgba(248,113,113,0.2)',fontSize:'0.8rem',color:'var(--text-muted)',lineHeight:1.6}}>
-                      <strong style={{color:'#f87171'}}>⚠️ {t('employee.autoActions')}</strong><br/>
-                      • {t('employee.lockAccount')}<br/>
-                      • {t('employee.revokeLicense')}<br/>
-                      • {t('employee.markInactive')}
+                    <div className="form-group">
+                      <label className="form-label">{t('employee.offboardReason')}</label>
+                      <textarea className="form-textarea" rows={2} value={offForm.offboard_reason} onChange={e=>setOffForm({...offForm,offboard_reason:e.target.value})} placeholder="..." />
+                    </div>
+
+                    {/* What will happen */}
+                    <div style={{padding:'10px 14px',borderRadius:8,background:'rgba(248,113,113,0.07)',border:'1px solid rgba(248,113,113,0.2)',fontSize:'0.8rem',color:'var(--text-muted)',lineHeight:1.7}}>
+                      <strong style={{color:'#f87171'}}>⚠️ Sau khi IT duyệt, hệ thống sẽ tự động:</strong><br/>
+                      • Thu hồi {offAssets.length} thiết bị → trạng thái In Storage<br/>
+                      • Thu hồi license phần mềm<br/>
+                      • Vô hiệu hóa tài khoản đăng nhập<br/>
+                      • Chuyển nhân viên sang danh sách Terminated
                     </div>
                   </div>
                   <div className="modal-footer">
                     <button type="button" className="btn btn-secondary" onClick={()=>setOffShowForm(false)}>{t('common.cancel')}</button>
-                    <button type="submit" className="btn btn-primary" style={{background:'var(--tertiary)'}} disabled={offSubmitting}>
+                    <button type="submit" className="btn btn-primary" style={{background:'var(--tertiary)'}} disabled={offSubmitting || !offForm.full_name}>
                       {offSubmitting?t('common.loading'):`🚪 ${t('employee.offboardReq')}`}
                     </button>
                   </div>
@@ -767,25 +986,56 @@ export default function Requests() {
             </div>
           )}
 
-          {/* IT Confirm Offboard Modal */}
+          {/* IT Confirm Offboard Modal — shows asset list to reclaim */}
           {offConfirmModal && (
             <div className="modal-overlay" onClick={()=>setOffConfirmModal(null)}>
-              <div className="modal-container" onClick={e=>e.stopPropagation()} style={{maxWidth:460}}>
+              <div className="modal-container" onClick={e=>e.stopPropagation()} style={{maxWidth:520,maxHeight:'90vh',overflowY:'auto'}}>
                 <div className="modal-header">
                   <div><div className="modal-title">⚠️ {t('employee.confirmOffboard')}</div><div className="modal-subtitle">{offConfirmModal.req.full_name}</div></div>
                   <button className="modal-close" onClick={()=>setOffConfirmModal(null)}><span className="material-symbols-outlined">close</span></button>
                 </div>
                 <div className="modal-body" style={{display:'flex',flexDirection:'column',gap:14}}>
+                  {/* Employee summary */}
                   <div style={{background:'var(--surface-2)',borderRadius:8,padding:'12px 14px',fontSize:'0.82rem',display:'grid',gridTemplateColumns:'1fr 1fr',gap:8}}>
                     <div><span style={{color:'var(--text-muted)',fontSize:'0.7rem'}}>Email</span><div className="mono" style={{color:'var(--primary)'}}>{offConfirmModal.req.offboard_email||'—'}</div></div>
                     <div><span style={{color:'var(--text-muted)',fontSize:'0.7rem'}}>Ngày nghỉ</span><div>{offConfirmModal.req.last_work_date?new Date(offConfirmModal.req.last_work_date).toLocaleDateString('vi-VN'):'—'}</div></div>
                     <div style={{gridColumn:'1/-1'}}><span style={{color:'var(--text-muted)',fontSize:'0.7rem'}}>Lý do</span><div>{offConfirmModal.req.offboard_reason||'—'}</div></div>
                   </div>
+
+                  {/* Asset list to reclaim */}
+                  <div style={{border:'1px solid var(--border)',borderRadius:8,overflow:'hidden'}}>
+                    <div style={{padding:'8px 14px',background:'var(--surface-2)',fontWeight:600,fontSize:'0.82rem',display:'flex',justifyContent:'space-between',alignItems:'center'}}>
+                      <span>📦 Thiết bị sẽ được thu hồi</span>
+                      {offConfirmAssetLoading
+                        ? <div className="spinner" style={{width:12,height:12,borderWidth:2}}/>
+                        : <span style={{fontWeight:400,color:offConfirmAssets.length>0?'#f87171':'#4edea3',fontSize:'0.75rem'}}>{offConfirmAssets.length} thiết bị</span>
+                      }
+                    </div>
+                    {offConfirmAssetLoading
+                      ? <div style={{padding:'16px 14px',textAlign:'center'}}><div className="spinner" style={{width:16,height:16,borderWidth:2,margin:'0 auto'}}/></div>
+                      : offConfirmAssets.length === 0
+                        ? <div style={{padding:'12px 14px',fontSize:'0.82rem',color:'var(--text-muted)',textAlign:'center'}}>✅ Không có thiết bị nào đang được giao</div>
+                        : <div style={{maxHeight:180,overflowY:'auto'}}>
+                            {offConfirmAssets.map(a => (
+                              <div key={a.id} style={{padding:'8px 14px',borderBottom:'1px solid var(--border)',display:'grid',gridTemplateColumns:'1fr auto',gap:8,alignItems:'center',fontSize:'0.82rem'}}>
+                                <div>
+                                  <div style={{fontWeight:500}}>{a.name}</div>
+                                  <div style={{fontSize:'0.7rem',color:'var(--text-muted)'}}>{a.category_name}{a.asset_tag?` · ${a.asset_tag}`:''}{a.serial_number?` · S/N: ${a.serial_number}`:''}</div>
+                                </div>
+                                <span style={{fontSize:'0.65rem',padding:'2px 6px',borderRadius:4,background:'rgba(248,113,113,0.12)',color:'#f87171'}}>→ In Storage</span>
+                              </div>
+                            ))}
+                          </div>
+                    }
+                  </div>
+
+                  {/* Auto-actions summary */}
                   <div style={{padding:'12px 14px',borderRadius:8,background:'rgba(248,113,113,0.08)',border:'1px solid rgba(248,113,113,0.25)',fontSize:'0.82rem',lineHeight:1.7}}>
-                    <strong style={{color:'#f87171'}}>{t('employee.autoActions')}</strong><br/>
-                    • {t('employee.lockAccount')} ({offConfirmModal.req.offboard_email})<br/>
-                    • {t('employee.revokeLicense')}<br/>
-                    • {t('employee.markInactive')}<br/>
+                    <strong style={{color:'#f87171'}}>Hành động tự động sau khi duyệt:</strong><br/>
+                    • Thu hồi {offConfirmAssets.length} thiết bị → In Storage<br/>
+                    • Thu hồi license phần mềm<br/>
+                    • Vô hiệu hóa tài khoản: <span className="mono">{offConfirmModal.req.offboard_email}</span><br/>
+                    • Chuyển sang danh sách <strong>Terminated</strong>
                   </div>
                 </div>
                 <div className="modal-footer">
@@ -799,7 +1049,7 @@ export default function Requests() {
                     } catch(err){ showToast('❌ '+err.message,'error') }
                     finally { setOffConfirming(false) }
                   }}>
-                    {offConfirming?<><div className="spinner" style={{width:14,height:14,borderWidth:2}}/> {t('common.loading')}</>:`🚪 ${t('common.confirm')}`}
+                    {offConfirming?<><div className="spinner" style={{width:14,height:14,borderWidth:2}}/> {t('common.loading')}</> : `🚪 ${t('common.confirm')}`}
                   </button>
                 </div>
               </div>

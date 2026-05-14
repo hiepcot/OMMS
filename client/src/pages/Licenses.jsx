@@ -17,6 +17,7 @@ export default function Licenses() {
   const { t } = useI18n()
   const [licenses, setLicenses] = useState([])
   const [summary, setSummary] = useState([])
+  const [softwareSummary, setSoftwareSummary] = useState([])
   const [stats, setStats] = useState({ total: 0, compliant: 0, expiringSoon: 0, expired: 0, unassigned: 0 })
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState('')
@@ -35,8 +36,14 @@ export default function Licenses() {
   const [importing, setImporting]   = useState(false)
   const importRef = useRef()
 
-  useEffect(() => { loadData() }, [search, filterStatus])
-  useEffect(() => { if (activeTab==='staff') loadStaff() }, [activeTab, staffSearch, staffDept])
+  useEffect(() => {
+    loadData()
+    loadStaff() // Load staff stats immediately for tab count
+  }, [search, filterStatus])
+
+  useEffect(() => {
+    if (activeTab==='staff') loadStaff()
+  }, [activeTab, staffSearch, staffDept])
 
   async function loadStaff() {
     setStaffLoading(true)
@@ -100,13 +107,15 @@ export default function Licenses() {
       if (search) params.search = search
       if (filterStatus) params.status = filterStatus
 
-      const [listRes, sumRes] = await Promise.all([
+      const [listRes, sumRes, softwareRes] = await Promise.all([
         api.getLicenses(params),
         api.getLicenseSummary(),
+        api.getLicenseSoftwareSummary(),
       ])
       setLicenses(listRes.data || [])
       setStats(listRes.stats || {})
       setSummary(sumRes || [])
+      setSoftwareSummary(softwareRes || [])
     } catch (err) {
       showToast(t.errors?.loadFailed || 'Error loading data', 'error')
     } finally {
@@ -143,11 +152,11 @@ export default function Licenses() {
       {/* ── Compliance Stats ───────────────────────────────────── */}
       <div className="stats-grid" style={{ gridTemplateColumns: 'repeat(5,1fr)', marginBottom: 20 }}>
         {[
-          { label: t.licenses?.total || 'Total',         value: stats.total,       color: 'var(--on-surface)',  icon: 'description' },
-          { label: t.licenses?.compliant || 'Compliant',   value: stats.compliant,   color: '#4edea3',            icon: 'check_circle' },
-          { label: t.licenses?.expiringSoon || 'Expiring',  value: stats.expiringSoon,color: '#fbbf24',            icon: 'schedule' },
-          { label: t.licenses?.expired || 'Expired',       value: stats.expired,     color: '#f87171',            icon: 'error' },
-          { label: t.licenses?.unassigned || 'Unassigned',  value: stats.unassigned,  color: '#94a3b8',            icon: 'help_outline' },
+          { label: t.licenses?.total || 'Total',         value: stats.total || staffStats.withEmail || 0,       color: 'var(--on-surface)',  icon: 'description' },
+          { label: t.licenses?.compliant || 'Compliant',   value: stats.compliant || staffStats.withEmail || 0,   color: '#4edea3',            icon: 'check_circle' },
+          { label: t.licenses?.expiringSoon || 'Expiring',  value: stats.expiringSoon || 0,color: '#fbbf24',            icon: 'schedule' },
+          { label: t.licenses?.expired || 'Expired',       value: stats.expired || 0,     color: '#f87171',            icon: 'error' },
+          { label: t.licenses?.unassigned || 'Unassigned',  value: stats.unassigned || 0,  color: '#94a3b8',            icon: 'help_outline' },
         ].map(s => (
           <div key={s.label} className="stat-card" style={{ position: 'relative', overflow: 'hidden', padding: '14px 16px' }}>
             <div style={{ position: 'absolute', top: -16, right: -16, width: 60, height: 60, borderRadius: '50%', background: s.color, opacity: 0.08, filter: 'blur(12px)' }} />
@@ -269,10 +278,10 @@ export default function Licenses() {
                 <thead>
                   <tr>
                     <th>License / Tag</th>
+                    <th>{t.licenses?.utilization || 'Mức sử dụng'}</th>
                     <th>{t.users?.department || 'Department'}</th>
                     <th>{t.users?.user || 'User'}</th>
                     <th>Hết hạn</th>
-                    <th>Giá trị</th>
                     <th>Compliance</th>
                     <th></th>
                   </tr>
@@ -293,6 +302,23 @@ export default function Licenses() {
                           <div style={{ fontWeight: 600, color: 'var(--on-surface)' }}>{l.name}</div>
                           <div className="mono" style={{ fontSize: '0.75rem' }}>{l.asset_tag}</div>
                         </td>
+                        <td>
+                          <div style={{ display:'flex', alignItems:'center', gap:10 }}>
+                            <div style={{ flex:1, minWidth:80 }}>
+                              <div style={{ fontSize:'0.75rem', marginBottom:2, display:'flex', justifyContent:'space-between' }}>
+                                <span>{l.quantity_assigned || 0} / {l.total_seats || 0}</span>
+                                <span>{l.total_seats > 0 ? Math.round((l.quantity_assigned/l.total_seats)*100) : 0}%</span>
+                              </div>
+                              <div style={{ height:4, borderRadius:2, background:'var(--surface-container-highest)', overflow:'hidden' }}>
+                                <div style={{
+                                  height:'100%',
+                                  width: `${Math.min(100, (l.quantity_assigned/l.total_seats)*100)}%`,
+                                  background: (l.quantity_assigned/l.total_seats) > 0.9 ? 'var(--error)' : 'var(--primary)'
+                                }} />
+                              </div>
+                            </div>
+                          </div>
+                        </td>
                         <td>{l.department_name || <span style={{ color: 'var(--outline)' }}>—</span>}</td>
                         <td>{l.assigned_user_name || <span style={{ color: 'var(--outline)' }}>Chưa giao</span>}</td>
                         <td>
@@ -305,9 +331,6 @@ export default function Licenses() {
                           <div style={{ fontSize: '0.6875rem', color: l.daysUntilExpiry !== null && l.daysUntilExpiry < 30 ? cfg.color : 'var(--outline)' }}>
                             {daysText}
                           </div>
-                        </td>
-                        <td style={{ fontFamily: 'var(--font-mono)', fontSize: '0.8125rem' }}>
-                          {l.purchase_cost > 0 ? `$${parseFloat(l.purchase_cost).toLocaleString()}` : '—'}
                         </td>
                         <td>
                           <span style={{
@@ -340,6 +363,38 @@ export default function Licenses() {
       {/* ── Summary Tab ───────────────────────────────────────── */}
       {activeTab === 'summary' && (
         <div>
+          {softwareSummary.length > 0 && (
+            <div className="chart-container" style={{ padding: '16px 20px', marginBottom: 16 }}>
+              <div style={{ fontWeight: 600, fontSize: '0.9375rem', color: 'var(--on-surface)', marginBottom: 12 }}>
+                Software License Summary
+              </div>
+              <div className="data-table-wrapper">
+                <table className="data-table">
+                  <thead>
+                    <tr>
+                      <th>Software</th>
+                      <th style={{ textAlign: 'right' }}>License Pools</th>
+                      <th style={{ textAlign: 'right' }}>Total Seats</th>
+                      <th style={{ textAlign: 'right' }}>Assigned</th>
+                      <th style={{ textAlign: 'right' }}>Available</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {softwareSummary.map(row => (
+                      <tr key={row.software_name}>
+                        <td style={{ fontWeight: 600 }}>{row.software_name}</td>
+                        <td style={{ textAlign: 'right' }}>{row.pools}</td>
+                        <td style={{ textAlign: 'right' }}>{row.total_seats}</td>
+                        <td style={{ textAlign: 'right', color: '#60a5fa' }}>{row.assigned_seats}</td>
+                        <td style={{ textAlign: 'right', color: row.available_seats > 0 ? '#4edea3' : 'var(--outline)' }}>{row.available_seats}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
           {summary.length === 0 ? (
             <div className="empty-state" style={{ padding: '60px 0' }}>
               <span className="material-symbols-outlined" style={{ fontSize: 48, opacity: 0.3 }}>group_work</span>
@@ -469,7 +524,7 @@ export default function Licenses() {
                   <th>Chức vụ</th>
                   <th>Ngày vào</th>
                   <th style={{textAlign:'center'}}>MS Office 365</th>
-                  <th>Nguồn</th>
+                  <th style={{textAlign:'center'}}>Nguồn</th>
                   <th style={{textAlign:'right'}}></th>
                 </tr></thead>
                 <tbody>
@@ -494,10 +549,23 @@ export default function Licenses() {
                           : <span style={{fontSize:'0.72rem',color:'var(--outline)'}}>Không có email</span>
                         }
                       </td>
-                      <td>
-                        <span style={{fontSize:'0.7rem',padding:'2px 8px',borderRadius:4,background:'var(--surface-2)',color:'var(--on-surface-variant)'}}>
-                          {s.source==='onboarding'?'🔗 Onboarding':s.source==='import'?'📥 Import':'✍️ Thủ công'}
-                        </span>
+                      <td style={{ textAlign: 'center' }}>
+                        {s.onboarding_id ? (
+                          <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center' }}>
+                            <span style={{ padding: '2px 8px', borderRadius: 4, background: 'rgba(78,222,163,0.1)', color: '#4edea3', fontSize: '0.65rem', fontWeight: 700, border: '1px solid rgba(78,222,163,0.2)' }}>
+                              🔗 ONBOARDING
+                            </span>
+                            <span style={{ fontSize: '0.6rem', color: 'var(--outline)', marginTop: 2 }}>#{s.onboarding_id.toString().slice(-4).toUpperCase()}</span>
+                          </div>
+                        ) : s.source === 'import' ? (
+                          <span style={{ padding: '2px 8px', borderRadius: 4, background: 'rgba(96,165,250,0.1)', color: '#60a5fa', fontSize: '0.65rem', fontWeight: 600 }}>
+                            📥 IMPORT
+                          </span>
+                        ) : (
+                          <span style={{ padding: '2px 8px', borderRadius: 4, background: 'rgba(148,163,184,0.1)', color: '#94a3b8', fontSize: '0.65rem', fontWeight: 600 }}>
+                            ✍️ MANUAL
+                          </span>
+                        )}
                       </td>
                       <td style={{textAlign:'right'}}>
                         <button className="btn btn-ghost btn-sm" onClick={()=>openStaffEdit(s)} title="Chỉnh sửa"><span className="material-symbols-outlined" style={{fontSize:18}}>edit</span></button>

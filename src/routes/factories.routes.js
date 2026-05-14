@@ -9,6 +9,7 @@ const express = require('express');
 const router = express.Router();
 const db = require('../config/database');
 const { authenticate, authorize } = require('../middleware/auth');
+const { logAudit } = require('../utils/helpers');
 
 // GET /api/factories — List all active factories
 router.get('/', authenticate, async (req, res, next) => {
@@ -63,12 +64,15 @@ router.get('/:id', authenticate, async (req, res, next) => {
 router.put('/:id', authenticate, authorize('SuperAdmin'), async (req, res, next) => {
   try {
     const { name, address, is_active } = req.body;
+    const old = await db('factories').where({ id: req.params.id }).first();
+    if (!old) return res.status(404).json({ error: 'Factory not found' });
+
     const updated = await db('factories')
       .where({ id: req.params.id })
       .update({ name, address, is_active })
       .returning('*');
 
-    if (!updated.length) return res.status(404).json({ error: 'Factory not found' });
+    await logAudit({ req, action: 'UPDATE', entityType: 'factory', entityId: req.params.id, oldValues: old, newValues: updated[0] });
     res.json(updated[0]);
   } catch (err) { next(err); }
 });

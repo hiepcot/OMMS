@@ -10,8 +10,8 @@ CREATE TABLE IF NOT EXISTS documents (
   file_name     VARCHAR(255),
   file_size     BIGINT,
   mime_type     VARCHAR(100),
-  uploaded_by   INT          REFERENCES users(id) ON DELETE SET NULL,
-  factory_id    INT          REFERENCES factories(id) ON DELETE CASCADE,
+  uploaded_by   UUID         REFERENCES users(id) ON DELETE SET NULL,
+  factory_id    UUID         REFERENCES factories(id) ON DELETE CASCADE,
   is_active     BOOLEAN      DEFAULT TRUE,
   download_count INT         DEFAULT 0,
   created_at    TIMESTAMPTZ  DEFAULT NOW(),
@@ -24,8 +24,8 @@ CREATE INDEX IF NOT EXISTS idx_documents_factory    ON documents(factory_id);
 CREATE TABLE IF NOT EXISTS employee_requests (
   id                   SERIAL       PRIMARY KEY,
   -- Requester info
-  requested_by         INT          REFERENCES users(id) ON DELETE SET NULL,
-  factory_id           INT          REFERENCES factories(id) ON DELETE CASCADE,
+  requested_by         UUID         REFERENCES users(id) ON DELETE SET NULL,
+  factory_id           UUID         REFERENCES factories(id) ON DELETE CASCADE,
   -- New employee info
   full_name            VARCHAR(255) NOT NULL,
   position             VARCHAR(255),
@@ -41,7 +41,7 @@ CREATE TABLE IF NOT EXISTS employee_requests (
   other_requirements   TEXT,
   -- Workflow
   status               VARCHAR(50)  DEFAULT 'Pending',   -- Pending | In Progress | Completed | Rejected
-  assigned_to          INT          REFERENCES users(id) ON DELETE SET NULL,
+  assigned_to          UUID         REFERENCES users(id) ON DELETE SET NULL,
   it_notes             TEXT,
   completed_at         TIMESTAMPTZ,
   created_at           TIMESTAMPTZ  DEFAULT NOW(),

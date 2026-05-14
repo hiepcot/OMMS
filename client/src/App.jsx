@@ -14,6 +14,7 @@ import AuditLog from './pages/AuditLog'
 import Reports from './pages/Reports'
 import Licenses from './pages/Licenses'
 import Stock from './pages/Stock'
+import Items from './pages/Items'
 import Login from './pages/Login'
 import Documents from './pages/Documents'
 import Maintenance from './pages/Maintenance'
@@ -44,6 +45,7 @@ export default function App() {
           <Route path="/" element={<Navigate to="/dashboard" replace />} />
           <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/inventory" element={<Inventory />} />
+          <Route path="/items" element={<Items />} />
           <Route path="/stock" element={<Stock />} />
           <Route path="/assets/new" element={<AssetForm />} />
           <Route path="/assets/:id" element={<AssetDetail />} />

@@ -30,6 +30,7 @@ export default function AssetForm() {
   const [departments, setDepartments] = useState([])
   const [locations, setLocations] = useState([])
   const [users, setUsers] = useState([])
+  const [items, setItems] = useState([])
   const [saving, setSaving] = useState(false)
   const [selectedCategory, setSelectedCategory] = useState(null)
 
@@ -38,8 +39,9 @@ export default function AssetForm() {
     location_id: '', current_status: 'Active', purchase_cost: '',
     start_using_date: '', warranty_expires: '', notes: '', details: {},
     useful_life_years: 5, salvage_value: 0,
-    item_type: defaultType, unit: 'PCS',
+    item_id: '', item_type: defaultType, unit: 'PCS',
     quantity_on_hand: 0, min_stock: '', max_stock: '', reorder_point: '',
+    serial_number: '', model: '', purchase_date: '', lifecycle_status: '',
   })
 
   useEffect(() => {
@@ -48,11 +50,13 @@ export default function AssetForm() {
       api.getDepartments(),
       api.getLocations(),
       api.getUsers({ limit: 100 }),
-    ]).then(([cats, deps, locs, usrs]) => {
+      api.getItems({ limit: 500, status: 'active' }),
+    ]).then(([cats, deps, locs, usrs, itemRes]) => {
       setCategories(cats)
       setDepartments(deps)
       setLocations(locs)
       setUsers(usrs.data || [])
+      setItems(itemRes.data || [])
     })
 
     if (isEdit) {
@@ -71,6 +75,17 @@ export default function AssetForm() {
           details: asset.details || {},
           useful_life_years: asset.useful_life_years || 5,
           salvage_value: asset.salvage_value || 0,
+          item_id: asset.item_id || '',
+          item_type: asset.item_type || defaultType,
+          unit: asset.unit || 'PCS',
+          quantity_on_hand: asset.quantity_on_hand || 0,
+          min_stock: asset.min_stock || '',
+          max_stock: asset.max_stock || '',
+          reorder_point: asset.reorder_point || '',
+          serial_number: asset.serial_number || asset.details?.serial_number || asset.details?.imei || '',
+          model: asset.model || asset.details?.model || '',
+          purchase_date: asset.purchase_date?.split('T')[0] || '',
+          lifecycle_status: asset.lifecycle_status || '',
         })
         setSelectedCategory(asset.category_name)
       })
@@ -91,6 +106,23 @@ export default function AssetForm() {
     setSelectedCategory(cat?.name || null)
     // Reset details for new category
     if (!isEdit) setForm(f => ({ ...f, details: {} }))
+  }
+
+  function handleItemChange(itemId) {
+    const item = items.find(row => row.id === itemId)
+    setForm(f => ({
+      ...f,
+      item_id: itemId,
+      name: item && !isEdit ? item.name : f.name,
+      item_type: item?.item_type || f.item_type,
+      unit: item?.unit || f.unit,
+      category_id: item?.category_id || f.category_id,
+      reorder_point: item?.reorder_point ?? f.reorder_point,
+    }))
+    if (item?.category_id) {
+      const cat = categories.find(c => c.id === item.category_id)
+      setSelectedCategory(cat?.name || null)
+    }
   }
 
   async function handleSubmit(e) {
@@ -175,6 +207,18 @@ export default function AssetForm() {
                 value={form.name} onChange={e => updateForm('name', e.target.value)} required />
             </div>
 
+            <div className="form-group">
+              <label className="form-label">Catalog Item</label>
+              <select className="form-select" value={form.item_id} onChange={e => handleItemChange(e.target.value)}>
+                <option value="">Auto-create from this asset</option>
+                {items.map(item => (
+                  <option key={item.id} value={item.id}>
+                    {item.item_code} - {item.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+
             {/* Item Type + Unit */}
             <div className="grid-2">
               <div className="form-group">
@@ -218,6 +262,23 @@ export default function AssetForm() {
                 </div>
               </div>
             )}
+
+            <div className="grid-2">
+              <div className="form-group">
+                <label className="form-label">Model</label>
+                <input className="form-input" value={form.model} onChange={e => {
+                  updateForm('model', e.target.value)
+                  updateDetail('model', e.target.value)
+                }} />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Serial Number</label>
+                <input className="form-input" value={form.serial_number} onChange={e => {
+                  updateForm('serial_number', e.target.value)
+                  updateDetail('serial_number', e.target.value)
+                }} />
+              </div>
+            </div>
 
             <div className="grid-2">
               <div className="form-group">
@@ -284,6 +345,24 @@ export default function AssetForm() {
                 <label className="form-label">{t.asset.warranty}</label>
                 <input className="form-input" type="date"
                   value={form.warranty_expires} onChange={e => updateForm('warranty_expires', e.target.value)} />
+              </div>
+            </div>
+
+            <div className="grid-2">
+              <div className="form-group">
+                <label className="form-label">Purchase Date</label>
+                <input className="form-input" type="date"
+                  value={form.purchase_date} onChange={e => updateForm('purchase_date', e.target.value)} />
+              </div>
+              <div className="form-group">
+                <label className="form-label">Lifecycle</label>
+                <select className="form-select" value={form.lifecycle_status}
+                  onChange={e => updateForm('lifecycle_status', e.target.value)}>
+                  <option value="">Auto</option>
+                  {['available', 'assigned', 'repair', 'retired', 'disposed', 'lost'].map(s =>
+                    <option key={s} value={s}>{s}</option>
+                  )}
+                </select>
               </div>
             </div>
 

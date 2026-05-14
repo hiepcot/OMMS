@@ -23,9 +23,34 @@ app.use('/uploads', express.static(process.env.UPLOAD_DIR || path.join(__dirname
 
 // ─── Health Check (always available) ────────────────
 let dbAvailable = false;
+let liveDb = null;
 
-app.get('/api/health', (req, res) => {
-  res.json({ status: 'ok', mode: dbAvailable ? 'live' : 'mock', uptime: process.uptime() });
+app.get('/api/health', async (req, res) => {
+  const liveModeConfigured = process.env.MOCK_MODE !== 'true' && !!process.env.DATABASE_URL;
+
+  if (liveModeConfigured) {
+    try {
+      if (!liveDb) throw new Error('Database has not been initialized');
+      await liveDb.raw('SELECT 1');
+      dbAvailable = true;
+    } catch (err) {
+      dbAvailable = false;
+      return res.status(503).json({
+        status: 'error',
+        mode: 'live',
+        database: 'unavailable',
+        error: err.message,
+        uptime: process.uptime(),
+      });
+    }
+  }
+
+  res.json({
+    status: 'ok',
+    mode: dbAvailable ? 'live' : 'mock',
+    database: dbAvailable ? 'connected' : 'not_configured',
+    uptime: process.uptime(),
+  });
 });
 
 // ─── Bootstrap Application ─────────────────────────
@@ -40,6 +65,7 @@ app.get('/api/health', (req, res) => {
     try {
       db = require('./config/database');
       await db.raw('SELECT 1');
+      liveDb = db;
       dbAvailable = true;
       console.log('✅ PostgreSQL connected — using LIVE database');
     } catch {
@@ -63,6 +89,7 @@ app.get('/api/health', (req, res) => {
       app.use('/api/factories', require('./routes/factories.routes'));
       app.use('/api/dashboard', require('./routes/dashboard.routes'));
       app.use('/api/assets', require('./routes/assets.routes'));
+      app.use('/api/items', require('./routes/items.routes'));
       app.use('/api/users', require('./routes/users.routes'));
       app.use('/api/requests', require('./routes/requests.routes'));
       app.use('/api/import', require('./routes/import.routes'));
@@ -82,14 +109,30 @@ app.get('/api/health', (req, res) => {
       app.use('/api/stock', require('./routes/stock.routes'));
       app.use('/api/ldap', require('./routes/ldap.routes'));
       app.use('/api/documents', require('./routes/documents.routes'));
+      app.use('/api/employees', require('./routes/employees.routes'));
       app.use('/api/employee-requests', require('./routes/employee-requests.routes'));
       app.use('/api/staff', require('./routes/staff.routes'));
       app.use('/api/budget', require('./routes/budget.routes'));
       app.use('/api/maintenance', require('./routes/maintenance.routes'));
 
+      // Debug endpoint for inspection
+      app.get('/api/debug/inspect', async (req, res) => {
+        try {
+          const stats = {
+            staff: await db('staff_roster').count('id as count').first(),
+            assets: await db('assets').count('id as count').first(),
+            categories: await db('asset_categories').select('id', 'name'),
+            factories: await db('factories').select('id', 'name')
+          };
+          res.json(stats);
+        } catch(e) { res.status(500).json({ error: e.message }); }
+      });
+
       // Initialize cron jobs (EOL daily scan)
       const { initCronJobs } = require('./jobs/eol-cron');
       initCronJobs();
+      const { initStockIntegrityCron } = require('./jobs/stock-integrity-cron');
+      initStockIntegrityCron();
     } else {
       app.use('/api', require('./routes/mock.routes'));
     }

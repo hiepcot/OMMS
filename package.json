@@ -7,6 +7,9 @@
     "dev": "nodemon src/app.js",
     "start": "node src/app.js",
     "migrate": "node src/config/migrate.js",
+    "migrate:status": "node src/config/migrate.js status",
+    "verify:foundation": "node scripts/verify-foundation.js",
+    "smoke:frontend": "npm run smoke --prefix client",
     "seed": "node src/config/seed.js",
     "test": "jest --detectOpenHandles"
   },

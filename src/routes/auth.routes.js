@@ -2,7 +2,9 @@ const router = require('express').Router();
 const bcrypt = require('bcryptjs');
 const db = require('../config/database');
 const { authenticate, authorize, generateToken, JWT_SECRET } = require('../middleware/auth');
+const { getPermissionMatrix, getUserPermissions } = require('../core/rbac');
 const { loginLimiter } = require('../middleware/rateLimiter');
+const { logAudit } = require('../utils/helpers');
 
 // ── Local login ──────────────────────────────────────────────────────────────
 router.post('/login', loginLimiter, async (req, res, next) => {
@@ -19,6 +21,9 @@ router.post('/login', loginLimiter, async (req, res, next) => {
       .first();
 
     if (!user) return res.status(401).json({ error: 'Invalid credentials' });
+    if (user.status === 'Inactive' || user.is_active === false) {
+      return res.status(403).json({ error: 'Account is inactive' });
+    }
 
     const valid = await bcrypt.compare(password, user.password_hash);
     if (!valid) return res.status(401).json({ error: 'Invalid credentials' });
@@ -79,6 +84,7 @@ router.post('/register', authenticate, authorize('SuperAdmin'), async (req, res,
     const [user] = await db('users')
       .insert({ name, email, password_hash, role: role || 'Employee', department_id, factory_id: req.factoryId })
       .returning(['id', 'name', 'email', 'role', 'factory_id']);
+    await logAudit({ req, action: 'CREATE', entityType: 'user', entityId: user.id, newValues: user });
     res.status(201).json(user);
   } catch (err) { next(err); }
 });
@@ -97,6 +103,23 @@ router.get('/me', authenticate, async (req, res, next) => {
     if (!user) return res.status(404).json({ error: 'User not found' });
     res.json(user);
   } catch (err) { next(err); }
+});
+
+// Refresh current JWT using the active account state.
+router.post('/refresh', authenticate, async (req, res) => {
+  const token = generateToken(req.user);
+  res.json({ token, user: req.user });
+});
+
+// Permission matrix for admin/settings control panels.
+router.get('/permissions', authenticate, authorize('SuperAdmin', 'Admin'), (req, res) => {
+  res.json({
+    roles: getPermissionMatrix(),
+    currentUser: {
+      role: req.user.role,
+      permissions: getUserPermissions(req.user),
+    },
+  });
 });
 
 module.exports = router;

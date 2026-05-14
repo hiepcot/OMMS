@@ -563,6 +563,11 @@ router.get('/licenses', mockAuth, (req, res) => {
   };
   res.json({ data: enriched, stats });
 });
+
+router.post('/licenses/sync-repair', mockAuth, (req, res) => {
+  res.json({ success: true, message: 'Đã đồng bộ dữ liệu (Mock Mode)', fixed: 1 });
+});
+
 router.get('/licenses/summary', mockAuth, (req, res) => {
   const licenseAssets = assets.filter(a => a.category_name === 'Software License');
   const map = {};

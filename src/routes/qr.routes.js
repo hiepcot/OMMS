@@ -7,6 +7,7 @@ const router = require('express').Router();
 const db = require('../config/database');
 const { authenticate } = require('../middleware/auth');
 const { factoryScope } = require('../middleware/factory');
+const { logAudit } = require('../utils/helpers');
 
 router.use(authenticate);
 
@@ -55,7 +56,7 @@ router.get('/:id/qr', async (req, res, next) => {
     const svg = await generateQrSvg(assetUrl);
 
     // Cache in DB
-    await db('assets').where({ id: asset.id }).update({ qr_code: svg });
+    await factoryScope(db('assets'), req, 'assets').where({ id: asset.id }).update({ qr_code: svg });
 
     res.set('Content-Type', 'image/svg+xml');
     res.send(svg);
@@ -76,7 +77,8 @@ router.post('/:id/qr/regenerate', async (req, res, next) => {
     const assetUrl = `${process.env.APP_URL || 'http://localhost:3000'}/assets/${asset.id}`;
     const svg = await generateQrSvg(assetUrl);
 
-    await db('assets').where({ id: asset.id }).update({ qr_code: svg });
+    await factoryScope(db('assets'), req, 'assets').where({ id: asset.id }).update({ qr_code: svg });
+    await logAudit({ req, action: 'UPDATE', entityType: 'asset_qr', entityId: asset.id, newValues: { regenerated: true } });
 
     res.json({ message: 'QR code regenerated', asset_id: asset.id });
   } catch (err) { next(err); }
@@ -99,7 +101,7 @@ router.get('/:id/qr/data', async (req, res, next) => {
     if (!svgData) {
       const assetUrl = `${process.env.APP_URL || 'http://localhost:3000'}/assets/${asset.id}`;
       svgData = await generateQrSvg(assetUrl);
-      await db('assets').where({ id: asset.id }).update({ qr_code: svgData });
+      await factoryScope(db('assets'), req, 'assets').where({ id: asset.id }).update({ qr_code: svgData });
     }
 
     res.json({

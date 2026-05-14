@@ -21,6 +21,14 @@ router.get('/stats', async (req, res, next) => {
     const [totalValue] = await applyRbacFilter(factoryScope(db('assets'), req).where({ is_personnel: false }).whereNull('deleted_at'), req.user).sum('purchase_cost as total');
     const [activeDevices] = await applyRbacFilter(factoryScope(db('assets'), req).where({ current_status: 'Active', is_personnel: false }).whereNull('deleted_at'), req.user).count('id as count');
     const [toReplace] = await applyRbacFilter(factoryScope(db('assets'), req).where({ current_status: 'Wait Scrap', is_personnel: false }).whereNull('deleted_at'), req.user).count('id as count');
+    const [activeEmployees] = await factoryScope(db('employees'), req, 'employees')
+      .where({ status: 'Active' })
+      .whereNull('deleted_at')
+      .count('id as count');
+    const [officeSeats] = await factoryScope(db('license_assignments as la'), req, 'la')
+      .where('la.status', 'Active')
+      .whereNull('la.revoked_at')
+      .count('la.id as count');
 
     const total = parseInt(totalAssets.count);
     const active = parseInt(activeDevices.count);
@@ -30,6 +38,8 @@ router.get('/stats', async (req, res, next) => {
       totalValue: parseFloat(totalValue.total) || 0,
       activePercentage: total > 0 ? ((active / total) * 100).toFixed(1) : 0,
       assetsToReplace: parseInt(toReplace.count),
+      totalEmployees: parseInt(activeEmployees.count),
+      officeLicenseDemand: parseInt(officeSeats.count),
     });
   } catch (err) { next(err); }
 });

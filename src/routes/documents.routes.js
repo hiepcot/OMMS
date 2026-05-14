@@ -5,6 +5,7 @@ const fs      = require('fs');
 const upload  = require('../middleware/upload');
 const { authenticate, authorize } = require('../middleware/auth');
 const { factoryScope } = require('../middleware/factory');
+const { logAudit } = require('../utils/helpers');
 
 router.use(authenticate);
 
@@ -44,6 +45,7 @@ router.post('/', authorize('SuperAdmin','Admin'), upload.single('file'), async (
       factory_id:  req.factoryId,
     }).returning('*');
 
+    await logAudit({ req, action: 'CREATE', entityType: 'document', entityId: doc.id, newValues: doc });
     res.status(201).json(doc);
   } catch (err) { next(err); }
 });
@@ -134,7 +136,14 @@ router.put('/:id', authorize('SuperAdmin','Admin'), async (req, res, next) => {
     if (category    !== undefined) updates.category    = category;
     if (is_active   !== undefined) updates.is_active   = is_active;
     updates.updated_at = new Date();
-    const [doc] = await db('documents').where({ id: req.params.id }).update(updates).returning('*');
+    const old = await factoryScope(db('documents'), req, 'documents').where({ id: req.params.id }).first();
+    if (!old) return res.status(404).json({ error: 'Document not found' });
+
+    const [doc] = await factoryScope(db('documents'), req, 'documents')
+      .where({ id: req.params.id })
+      .update(updates)
+      .returning('*');
+    await logAudit({ req, action: 'UPDATE', entityType: 'document', entityId: req.params.id, oldValues: old, newValues: doc });
     res.json(doc);
   } catch (err) { next(err); }
 });
@@ -142,7 +151,14 @@ router.put('/:id', authorize('SuperAdmin','Admin'), async (req, res, next) => {
 // DELETE /api/documents/:id
 router.delete('/:id', authorize('SuperAdmin','Admin'), async (req, res, next) => {
   try {
-    await db('documents').where({ id: req.params.id }).update({ is_active: false });
+    const old = await factoryScope(db('documents'), req, 'documents').where({ id: req.params.id }).first();
+    if (!old) return res.status(404).json({ error: 'Document not found' });
+
+    const [doc] = await factoryScope(db('documents'), req, 'documents')
+      .where({ id: req.params.id })
+      .update({ is_active: false, updated_at: new Date() })
+      .returning('*');
+    await logAudit({ req, action: 'DELETE', entityType: 'document', entityId: req.params.id, oldValues: old, newValues: doc });
     res.json({ success: true });
   } catch (err) { next(err); }
 });
@@ -150,9 +166,16 @@ router.delete('/:id', authorize('SuperAdmin','Admin'), async (req, res, next) =>
 // POST /api/documents/:id/download — increment counter + redirect
 router.post('/:id/download', async (req, res, next) => {
   try {
-    const doc = await db('documents').where({ id: req.params.id }).first();
+    const doc = await factoryScope(db('documents'), req, 'documents').where({ id: req.params.id }).first();
     if (!doc) return res.status(404).json({ error: 'Not found' });
-    await db('documents').where({ id: req.params.id }).increment('download_count', 1);
+    await factoryScope(db('documents'), req, 'documents').where({ id: req.params.id }).increment('download_count', 1);
+    await logAudit({
+      req,
+      action: 'DOWNLOAD',
+      entityType: 'document',
+      entityId: req.params.id,
+      newValues: { file_name: doc.file_name, download_count: Number(doc.download_count || 0) + 1 },
+    });
     res.json({ url: doc.file_url, file_name: doc.file_name });
   } catch (err) { next(err); }
 });

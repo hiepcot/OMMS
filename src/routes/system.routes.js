@@ -10,6 +10,7 @@
 const router = require('express').Router();
 const { authenticate, authorize } = require('../middleware/auth');
 const { triggerEolScanNow } = require('../jobs/eol-cron');
+const { logAudit } = require('../utils/helpers');
 
 router.use(authenticate);
 
@@ -18,6 +19,7 @@ router.post('/eol-scan', authorize('SuperAdmin'), async (req, res, next) => {
   try {
     console.log(`\n🔧 Manual EOL scan triggered by user: ${req.user?.email}`);
     const result = await triggerEolScanNow();
+    await logAudit({ req, action: 'TRIGGER', entityType: 'eol_scan', newValues: result });
     res.json({
       message: 'EOL scan completed successfully',
       result,
@@ -74,6 +76,7 @@ router.get('/db-stats', authorize('SuperAdmin'), async (req, res, next) => {
 router.post('/compact-db', authorize('SuperAdmin'), async (req, res, next) => {
   try {
     await db.raw('VACUUM');
+    await logAudit({ req, action: 'COMPACT', entityType: 'database', newValues: { operation: 'VACUUM' } });
     res.json({ success: true, message: 'Database optimized successfully (VACUUM)' });
   } catch (err) { next(err); }
 });

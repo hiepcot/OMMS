@@ -5,6 +5,7 @@ uploads/*
 !uploads/.gitkeep
 dist/
 public/
+scratch/
 *.log
 .DS_Store
 

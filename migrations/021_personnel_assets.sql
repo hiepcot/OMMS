@@ -65,7 +65,7 @@ BEGIN
       personnel_cat_id,
       TRUE,
       sr.email,
-      COALESCE(sr.mobile_phone, sr.office_phone),
+      NULL,
       sr.position,
       sr.start_date,
       sr.end_date,

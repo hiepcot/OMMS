@@ -163,36 +163,40 @@ router.post('/generate', authorize('SuperAdmin', 'Admin'), async (req, res, next
 
     const totalBudget = items.reduce((s, i) => s + parseFloat(i.estimated_cost || 0), 0);
 
-    const [forecast] = await db('budget_forecasts').insert({
-      fiscal_year:            fiscal_year || new Date().getFullYear() + 1,
-      factory_id:             req.factoryId || null,
-      total_estimated_budget: totalBudget,
-      item_count:             items.length,
-      status:                 'draft',
-      notes,
-      created_by: req.user.id,
-    }).returning('*');
+    const { forecast, rows } = await db.transaction(async trx => {
+      const [createdForecast] = await trx('budget_forecasts').insert({
+        fiscal_year:            fiscal_year || new Date().getFullYear() + 1,
+        factory_id:             req.factoryId || null,
+        total_estimated_budget: totalBudget,
+        item_count:             items.length,
+        status:                 'draft',
+        notes,
+        created_by: req.user.id,
+      }).returning('*');
 
-    // Insert budget items
-    const rows = items.map(i => ({
-      budget_id:           forecast.id,
-      asset_id:            i.id || i.asset_id,
-      replacement_reason:  i.replacement_reason,
-      estimated_cost:      parseFloat(i.estimated_cost || 0),
-      replacement_score:   parseFloat(i.replacement_score || 0),
-      priority:            i.priority || 'medium',
-      age_score:           parseFloat(i.age_score || 0),
-      repair_score:        parseFloat(i.repair_score || 0),
-      criticality_score:   parseFloat(i.criticality_score || 0),
-      repair_count_12m:    i.repair_count_12m || 0,
-    }));
-    await db('budget_items').insert(rows);
+      const budgetRows = items.map(i => ({
+        budget_id:           createdForecast.id,
+        asset_id:            i.id || i.asset_id,
+        replacement_reason:  i.replacement_reason,
+        estimated_cost:      parseFloat(i.estimated_cost || 0),
+        replacement_score:   parseFloat(i.replacement_score || 0),
+        priority:            i.priority || 'medium',
+        age_score:           parseFloat(i.age_score || 0),
+        repair_score:        parseFloat(i.repair_score || 0),
+        criticality_score:   parseFloat(i.criticality_score || 0),
+        repair_count_12m:    i.repair_count_12m || 0,
+      }));
+      await trx('budget_items').insert(budgetRows);
 
-    await logAudit({
-      userId: req.user.id, action: 'CREATE', entityType: 'budget_forecast',
-      entityId: forecast.id,
-      newValues: { fiscal_year: forecast.fiscal_year, total: totalBudget, items: items.length },
-      ip: req.ip,
+      await logAudit({
+        db: trx,
+        userId: req.user.id, action: 'CREATE', entityType: 'budget_forecast',
+        entityId: createdForecast.id,
+        newValues: { fiscal_year: createdForecast.fiscal_year, total: totalBudget, items: items.length },
+        ip: req.ip,
+      });
+
+      return { forecast: createdForecast, rows: budgetRows };
     });
 
     res.status(201).json({ forecast, itemCount: rows.length });
@@ -219,8 +223,21 @@ router.put('/items/:id', async (req, res, next) => {
     if (estimated_cost !== undefined) updates.estimated_cost = parseFloat(estimated_cost);
     if (notes !== undefined)          updates.notes = notes;
 
-    const [old] = await db('budget_items').where({ id: req.params.id });
-    const [updated] = await db('budget_items').where({ id: req.params.id }).update(updates).returning('*');
+    const old = await factoryScope(
+      db('budget_items').join('budget_forecasts', 'budget_items.budget_id', 'budget_forecasts.id'),
+      req,
+      'budget_forecasts',
+    )
+      .where('budget_items.id', req.params.id)
+      .select('budget_items.*')
+      .first();
+    if (!old) return res.status(404).json({ error: 'Budget item not found' });
+
+    const [updated] = await db('budget_items')
+      .where({ id: req.params.id })
+      .whereIn('budget_id', factoryScope(db('budget_forecasts'), req, 'budget_forecasts').select('id'))
+      .update(updates)
+      .returning('*');
 
     await logAudit({
       userId: req.user.id, action: 'UPDATE', entityType: 'budget_item',
@@ -237,12 +254,17 @@ router.put('/items/:id', async (req, res, next) => {
 router.put('/forecasts/:id/status', authorize('SuperAdmin', 'Admin'), async (req, res, next) => {
   try {
     const { status } = req.body; // draft | approved | rejected
-    const [updated] = await db('budget_forecasts').where({ id: req.params.id })
+    const old = await factoryScope(db('budget_forecasts'), req, 'budget_forecasts')
+      .where({ id: req.params.id })
+      .first();
+    if (!old) return res.status(404).json({ error: 'Budget forecast not found' });
+
+    const [updated] = await factoryScope(db('budget_forecasts'), req, 'budget_forecasts').where({ id: req.params.id })
       .update({ status, updated_at: new Date() }).returning('*');
 
     await logAudit({
       userId: req.user.id, action: 'UPDATE', entityType: 'budget_forecast',
-      entityId: req.params.id, newValues: { status }, ip: req.ip,
+      entityId: req.params.id, oldValues: { status: old.status }, newValues: { status }, ip: req.ip,
     });
     res.json(updated);
   } catch (err) { next(err); }
@@ -258,8 +280,17 @@ router.patch('/assets/:id', authorize('SuperAdmin', 'Admin'), async (req, res, n
     if (useful_life_years          !== undefined) updates.useful_life_years          = useful_life_years;
     if (priority                   !== undefined) updates.priority                   = priority;
 
-    await db('assets').where({ id: req.params.id }).update({ ...updates, updated_at: new Date() });
-    await logAudit({ userId: req.user.id, action: 'UPDATE', entityType: 'asset', entityId: req.params.id, newValues: updates, ip: req.ip });
+    const old = await factoryScope(db('assets'), req, 'assets')
+      .where({ id: req.params.id })
+      .whereNull('deleted_at')
+      .first();
+    if (!old) return res.status(404).json({ error: 'Asset not found' });
+
+    const [updated] = await factoryScope(db('assets'), req, 'assets')
+      .where({ id: req.params.id })
+      .update({ ...updates, updated_at: new Date() })
+      .returning('*');
+    await logAudit({ userId: req.user.id, action: 'UPDATE', entityType: 'asset', entityId: req.params.id, oldValues: old, newValues: updated, ip: req.ip });
     res.json({ success: true });
   } catch (err) { next(err); }
 });
