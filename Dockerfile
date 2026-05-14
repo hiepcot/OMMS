@@ -12,7 +12,7 @@ FROM node:20-alpine AS backend-builder
 
 WORKDIR /app
 COPY package*.json ./
-RUN npm ci --only=production
+RUN npm ci --omit=dev
 
 # ─── Stage 3: Production ────────────────────────────
 FROM node:20-alpine
@@ -25,7 +25,7 @@ COPY --from=backend-builder /app/node_modules ./node_modules
 COPY package*.json ./
 COPY src/ ./src/
 COPY migrations/ ./migrations/
-COPY --from=frontend-builder /app/public ./public/
+COPY --from=frontend-builder /app/client/dist ./public/
 
 USER node
 

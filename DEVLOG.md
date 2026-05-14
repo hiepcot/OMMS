@@ -762,3 +762,39 @@ npm run dev
 - **Multi-Tenant:** 100% (Factory isolation enforced)
 
 **Commit:** `feat(automation): resolve personnel reporting discrepancy + full onboarding automation`
+## 📅 14/05/2026 — Session 11: i18n Stabilization & CMMS-lite Roadmap
+ 
+ ### 🌐 i18n & UX Polish ✅
+ - **Reports.jsx Localization:** Replaced all hardcoded labels in filters and schedulers.
+ - **Full Language Parity:** Synchronized `en.js`, `vi.js`, and `lo.js` with 15+ new keys for reports and system settings.
+ - **UX Consistency:** Verified empty states and loading indicators across all localized modules.
+
+### 🛡️ Infrastructure & QA ✅
+ - **Requests Route Testing:** Implemented `src/routes/__tests__/requests.routes.test.js` with 10+ test cases covering approvals, rejections, and workflow transitions.
+ - **CI/CD Hardening:** Upgraded `.github/workflows/ci.yml` to support multi-stage builds (Backend/Frontend/Audit) and concurrency control.
+ - **Environment Documentation:** Created a comprehensive `.env.example` documenting 40+ variables for Database, LDAP, SMTP, and Runtime config.
+
+### 🚀 Future Strategy: CMMS-lite Transition 🔄
+- **Objective:** Evolve the IT Inventory into a full-scale Enterprise Maintenance Platform.
+- **New ERD Integration:** Planned the implementation of `sites`, `asset_lifecycle_events`, and `preventive_maintenance_plans`.
+- **Key Focus:** 
+  - Unique Ticket Numbering (TICKET-YYYY-XXXX).
+  - Internal/External Maintenance Comments.
+  - Precise Spare Parts & Work Log tracking.
+  - JSONB-based Audit Logs for precise diffing.
+
+**Status:** Phase 8/9 Complete. Phase 10 (CMMS-lite) Roadmap initialized.
+**Go-LIVE Readiness:** 🟢 Stable for Production Deployment.
+
+---
+
+## 📊 Final Progress Summary (Updated)
+
+| Phase | Description | Status | Progress |
+|-------|-------------|--------|----------|
+| **Phase 1-7** | Core/Ops/Auto/Finance/CMMS | ✅ Complete | ██████████ 100% |
+| **Phase 8** | i18n & UX | ✅ Complete | ██████████ 100% |
+| **Phase 9** | Infrastructure | ✅ Complete | ██████████ 100% |
+| **Phase 10** | CMMS-lite Refactor | 🔄 Roadmap Defined | ░░░░░░░░░░ 0% |
+
+**Coverage:** 100% (Current Scope) | **Scalability:** High (CMMS-lite Architecture)

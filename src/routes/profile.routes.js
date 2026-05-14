@@ -3,6 +3,7 @@ const db = require('../config/database');
 const bcrypt = require('bcryptjs');
 const { authenticate } = require('../middleware/auth');
 const { logAudit } = require('../utils/helpers');
+const { ok, AppError } = require('../shared/errors');
 
 // GET /api/profile
 router.get('/', authenticate, async (req, res, next) => {
@@ -16,26 +17,23 @@ router.get('/', authenticate, async (req, res, next) => {
       .whereNull('users.deleted_at')
       .first();
 
-    if (!user) return res.status(404).json({ error: 'User not found' });
-    res.json(user);
+    if (!user) throw AppError.notFound('User not found');
+    return ok(res, user);
   } catch (err) { next(err); }
 });
 
 // PUT /api/profile — Update name, avatar
 router.put('/', authenticate, async (req, res, next) => {
   try {
-    const existing = await db('users')
-      .where({ id: req.user.id })
-      .whereNull('deleted_at')
-      .first();
-    if (!existing) return res.status(404).json({ error: 'User not found' });
+    const existing = await db('users').where({ id: req.user.id }).whereNull('deleted_at').first();
+    if (!existing) throw AppError.notFound('User not found');
 
     const updates = {};
     ['name', 'avatar_url'].forEach(f => {
       if (req.body[f] !== undefined) updates[f] = req.body[f];
     });
 
-    const [user] = await db('users')
+    const [updatedUser] = await db('users')
       .where({ id: req.user.id })
       .update(updates)
       .returning(['id', 'name', 'email', 'role', 'avatar_url']);
@@ -44,12 +42,12 @@ router.put('/', authenticate, async (req, res, next) => {
       req,
       action: 'UPDATE',
       entityType: 'user',
-      entityId: user.id,
+      entityId: updatedUser.id,
       oldValues: { name: existing.name, avatar_url: existing.avatar_url },
-      newValues: user,
+      newValues: updatedUser,
     });
 
-    res.json(user);
+    return ok(res, updatedUser);
   } catch (err) { next(err); }
 });
 
@@ -57,16 +55,12 @@ router.put('/', authenticate, async (req, res, next) => {
 router.put('/password', authenticate, async (req, res, next) => {
   try {
     const { old_password, new_password } = req.body;
-    if (!old_password || !new_password) {
-      return res.status(400).json({ error: 'Old and new password required' });
-    }
-    if (new_password.length < 6) {
-      return res.status(400).json({ error: 'Password must be at least 6 characters' });
-    }
+    if (!old_password || !new_password) throw AppError.badRequest('Old and new password required', 'MISSING_PASSWORDS');
+    if (new_password.length < 6) throw AppError.badRequest('Password must be at least 6 characters', 'PASSWORD_TOO_SHORT');
 
     const user = await db('users').where({ id: req.user.id }).first();
     const match = await bcrypt.compare(old_password, user.password_hash);
-    if (!match) return res.status(401).json({ error: 'Mật khẩu hiện tại không đúng' });
+    if (!match) throw new AppError('Mật khẩu hiện tại không đúng', 401, 'WRONG_PASSWORD');
 
     const password_hash = await bcrypt.hash(new_password, 10);
     await db('users').where({ id: req.user.id }).update({ password_hash });
@@ -80,7 +74,7 @@ router.put('/password', authenticate, async (req, res, next) => {
       newValues: { password_changed: true },
     });
 
-    res.json({ message: 'Password updated successfully' });
+    return ok(res, { message: 'Password updated successfully' });
   } catch (err) { next(err); }
 });
 

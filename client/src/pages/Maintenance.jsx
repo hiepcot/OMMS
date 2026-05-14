@@ -25,6 +25,7 @@ export default function Maintenance() {
   const [incidents, setIncidents] = useState([]);
   const [assets, setAssets] = useState([]);
   const [users, setUsers] = useState([]);
+  const [checklists, setChecklists] = useState([]);
   const [loading, setLoading] = useState(true);
 
   // Filters
@@ -41,7 +42,7 @@ export default function Maintenance() {
   const [detailWo, setDetailWo] = useState(null);
 
   const [woForm, setWoForm] = useState({ asset_id:'', title:'', description:'', type:'Repair', priority:'Medium', assigned_to:'', scheduled_date:'' });
-  const [schedForm, setSchedForm] = useState({ asset_id:'', title:'', description:'', frequency_days:30, next_run_date:'' });
+  const [schedForm, setSchedForm] = useState({ asset_id:'', title:'', description:'', frequency_days:30, next_run_date:'', type:'Preventive', checklist_id:'', line_name:'' });
 
   useEffect(() => { loadStats(); loadRefData(); }, []);
   useEffect(() => { fetchData(); }, [activeTab, filterStatus, filterPriority, filterType]);
@@ -53,9 +54,10 @@ export default function Maintenance() {
   async function loadRefData() {
     if (isAdmin) {
       try {
-        const [a, u] = await Promise.all([api.getAssets({ limit:1000 }), api.getUsers()]);
+        const [a, u, c] = await Promise.all([api.getAssets({ limit:1000 }), api.getUsers(), api.getChecklists()]);
         setAssets(Array.isArray(a) ? a : (a.data || []));
         setUsers(Array.isArray(u) ? u : (u.data || []));
+        setChecklists(Array.isArray(c) ? c : []);
       } catch(e) {}
     }
   }
@@ -155,13 +157,13 @@ export default function Maintenance() {
 
   function openEditSched(s) {
     setEditingSched(s);
-    setSchedForm({ asset_id:s.asset_id, title:s.title, description:s.description||'', frequency_days:s.frequency_days, next_run_date:s.next_run_date?.split('T')[0]||'' });
+    setSchedForm({ asset_id:s.asset_id, title:s.title, description:s.description||'', frequency_days:s.frequency_days, next_run_date:s.next_run_date?.split('T')[0]||'', type:s.type || 'Preventive', checklist_id:s.checklist_id || '', line_name:s.line_name || '' });
     setShowSchedForm(true);
   }
 
   function openNewSched() {
     setEditingSched(null);
-    setSchedForm({ asset_id:'', title:'', description:'', frequency_days:30, next_run_date:'' });
+    setSchedForm({ asset_id:'', title:'', description:'', frequency_days:30, next_run_date:'', type:'Preventive', checklist_id:'', line_name:'' });
     setShowSchedForm(true);
   }
 
@@ -328,8 +330,10 @@ export default function Maintenance() {
               <tr>
                 <th>{t.maintenance?.woAsset || 'Asset'}</th>
                 <th>{t.maintenance?.schedTitle || 'Task Title'}</th>
+                <th>{t.maintenance?.woType || 'Type'}</th>
                 <th>{t.maintenance?.description || 'Description'}</th>
                 <th>{t.maintenance?.schedFreq || 'Frequency'}</th>
+                <th>Checklist</th>
                 <th>{t.maintenance?.schedNext || 'Next Run Date'}</th>
                 <th>{t.maintenance?.schedStatus || 'Status'}</th>
                 {isAdmin && <th>{t.common?.actions || 'Actions'}</th>}
@@ -345,8 +349,10 @@ export default function Maintenance() {
                       <div style={{ fontSize:'0.75rem', color:'var(--text-muted)' }}>{sch.asset_tag}</div>
                     </td>
                     <td style={{ fontWeight:500 }}>{sch.title}</td>
+                    <td><span className="badge" style={{ background:'var(--surface-2)' }}>{sch.type || 'Preventive'}</span></td>
                     <td style={{ fontSize:'0.85rem', color:'var(--text-muted)', maxWidth:200, overflow:'hidden', textOverflow:'ellipsis', whiteSpace:'nowrap' }}>{sch.description || '—'}</td>
                     <td>{t.maintenance?.everyDays ? t.maintenance.everyDays.replace('{n}', sch.frequency_days) : `Every ${sch.frequency_days} days`}</td>
+                    <td>{sch.checklist_title || 'â€”'}</td>
                     <td>
                       <span className="badge" style={{ background: overdue ? 'var(--danger)' : 'var(--info)', color:'#fff' }}>
                         {overdue && <span className="material-symbols-outlined icon-sm" style={{ fontSize:14, marginRight:4, verticalAlign:'middle' }}>warning</span>}
@@ -375,7 +381,7 @@ export default function Maintenance() {
                 );
               })}
               {schedules.length === 0 && (
-                <tr><td colSpan={7} style={{ textAlign:'center', padding:40, color:'var(--text-muted)' }}>
+                <tr><td colSpan={9} style={{ textAlign:'center', padding:40, color:'var(--text-muted)' }}>
                   <span className="material-symbols-outlined" style={{ fontSize:48, display:'block', marginBottom:8, opacity:0.3 }}>calendar_month</span>
                   {t.maintenance?.noSchedules || 'No PM schedules found'}
                 </td></tr>
@@ -486,6 +492,23 @@ export default function Maintenance() {
               </div>
               <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:16 }}>
                 <div className="form-group">
+                  <label className="form-label">{t.maintenance?.woType || 'Type'}</label>
+                  <select className="form-select" value={schedForm.type} onChange={e => setSchedForm({...schedForm, type:e.target.value})}>
+                    <option value="Preventive">Preventive</option>
+                    <option value="Inspection">Inspection</option>
+                    <option value="Calibration">Calibration</option>
+                  </select>
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Checklist</label>
+                  <select className="form-select" value={schedForm.checklist_id} onChange={e => setSchedForm({...schedForm, checklist_id:e.target.value})}>
+                    <option value="">None</option>
+                    {checklists.map(cl => <option key={cl.id} value={cl.id}>{cl.title}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:16 }}>
+                <div className="form-group">
                   <label className="form-label">{t.maintenance?.freqDays || 'Frequency (Days)'} *</label>
                   <input type="number" className="form-input" required min="1" value={schedForm.frequency_days} onChange={e => setSchedForm({...schedForm, frequency_days:e.target.value})} />
                 </div>
@@ -493,6 +516,10 @@ export default function Maintenance() {
                   <label className="form-label">{t.maintenance?.firstRunDate || 'Next Run Date'} *</label>
                   <input type="date" className="form-input" required value={schedForm.next_run_date} onChange={e => setSchedForm({...schedForm, next_run_date:e.target.value})} />
                 </div>
+              </div>
+              <div className="form-group">
+                <label className="form-label">Line</label>
+                <input type="text" className="form-input" value={schedForm.line_name} onChange={e => setSchedForm({...schedForm, line_name:e.target.value})} />
               </div>
               <div className="modal-actions" style={{ marginTop:20 }}>
                 <button type="button" className="btn btn-ghost" onClick={() => setShowSchedForm(false)}>{t.common?.cancel || 'Cancel'}</button>

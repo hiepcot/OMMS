@@ -10,7 +10,10 @@
     "migrate:status": "node src/config/migrate.js status",
     "verify:foundation": "node scripts/verify-foundation.js",
     "smoke:frontend": "npm run smoke --prefix client",
+    "db:backup": "powershell -ExecutionPolicy Bypass -File scripts/backup-database.ps1",
+    "db:restore": "powershell -ExecutionPolicy Bypass -File scripts/restore-database.ps1",
     "seed": "node src/config/seed.js",
+    "seed:demo": "node scripts/seed_100_assets.js",
     "test": "jest --detectOpenHandles"
   },
   "dependencies": {

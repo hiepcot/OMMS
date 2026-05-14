@@ -3,6 +3,7 @@ import { Outlet, NavLink, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
 import { useI18n } from '../i18n'
 import api from '../api'
+import { routePermissions } from '../permissions'
 
 export default function Layout() {
   const { user, logout } = useAuth()
@@ -33,6 +34,7 @@ export default function Layout() {
     { path: '/items',     icon: 'category',           label: 'Item Master',    roles: ['SuperAdmin', 'Admin', 'SuperUser'] },
     { path: '/inventory', icon: 'laptop_mac',          label: t.nav.assets,     roles: ['SuperAdmin', 'Admin', 'SuperUser'] },
     { path: '/stock',     icon: 'inventory_2',         label: t.warehouse?.title || 'Warehouse', roles: ['SuperAdmin', 'Admin', 'SuperUser'] },
+    { path: '/scan',      icon: 'qr_code_scanner',      label: t.nav.scan || 'Scan', roles: ['SuperAdmin', 'Admin', 'SuperUser', 'User'] },
     { path: '/requests',  icon: 'confirmation_number', label: t.nav.requests,   roles: ['SuperAdmin', 'Admin', 'SuperUser', 'User'] },
     { path: '/maintenance',icon: 'build',              label: t.nav.maintenance || 'Maintenance', roles: ['SuperAdmin', 'Admin', 'SuperUser'] },
     { path: '/documents', icon: 'library_books',       label: t.nav.documents || 'Documents', roles: ['SuperAdmin', 'Admin', 'SuperUser', 'User'] },
@@ -46,7 +48,7 @@ export default function Layout() {
     { path: '/settings',  icon: 'settings',            label: t.nav.settings,   roles: ['SuperAdmin', 'Admin'] },
   ]
 
-  const visibleNavItems = navItems.filter(item => item.roles.includes(user?.role))
+  const visibleNavItems = navItems.filter(item => (routePermissions[item.path] || item.roles || []).includes(user?.role))
 
   return (
     <div className="app-layout">

@@ -5,6 +5,7 @@ const db = require('../config/database');
 const { authenticate, authorize } = require('../middleware/auth');
 const { factoryScope } = require('../middleware/factory');
 const { logAudit, parsePagination } = require('../utils/helpers');
+const { ok, created, AppError, paginationMeta } = require('../shared/errors');
 
 const ITEM_TYPES = new Set(['asset', 'consumable', 'spare_part', 'software', 'service', 'material', 'raw_material', 'tool']);
 const STATUSES = new Set(['active', 'inactive', 'draft', 'archived']);
@@ -103,15 +104,7 @@ router.get('/', async (req, res, next) => {
       .limit(limit)
       .offset(offset);
 
-    res.json({
-      data,
-      pagination: {
-        page,
-        limit,
-        total: Number(count),
-        totalPages: Math.ceil(Number(count) / limit),
-      },
-    });
+    return ok(res, data, paginationMeta(count, page, limit));
   } catch (err) {
     next(err);
   }
@@ -123,8 +116,8 @@ router.get('/:id', async (req, res, next) => {
       .where('items.id', req.params.id)
       .first();
 
-    if (!item) return res.status(404).json({ error: 'Item not found' });
-    return res.json(item);
+    if (!item) throw AppError.notFound('Item not found');
+    return ok(res, item);
   } catch (err) {
     return next(err);
   }
@@ -134,10 +127,10 @@ router.post('/', authorize(...WRITE_ROLES), async (req, res, next) => {
   try {
     const payload = normalizeItemPayload(req.body);
     const validationError = validateItemPayload(payload);
-    if (validationError) return res.status(400).json({ error: validationError });
+    if (validationError) throw AppError.badRequest(validationError, 'VALIDATION_ERROR');
 
     const item = await db.transaction(async (trx) => {
-      const [created] = await trx('items')
+      const [newItem] = await trx('items')
         .insert({
           ...payload,
           factory_id: req.factoryId,
@@ -151,17 +144,17 @@ router.post('/', authorize(...WRITE_ROLES), async (req, res, next) => {
         req,
         action: 'CREATE',
         entityType: 'item',
-        entityId: created.id,
-        newValues: created,
+        entityId: newItem.id,
+        newValues: newItem,
         db: trx,
       });
 
-      return created;
+      return newItem;
     });
 
-    return res.status(201).json(item);
+    return created(res, item);
   } catch (err) {
-    if (err.code === '23505') return res.status(409).json({ error: 'item_code already exists for this factory' });
+    if (err.code === '23505') throw AppError.conflict('item_code already exists for this factory', 'DUPLICATE_ITEM_CODE');
     return next(err);
   }
 });
@@ -171,11 +164,11 @@ router.put('/:id', authorize(...WRITE_ROLES), async (req, res, next) => {
     const existing = await factoryScope(db('items'), req, 'items')
       .where('items.id', req.params.id)
       .first();
-    if (!existing) return res.status(404).json({ error: 'Item not found' });
+    if (!existing) throw AppError.notFound('Item not found');
 
     const payload = normalizeItemPayload(req.body);
     const validationError = validateItemPayload(payload, { partial: true });
-    if (validationError) return res.status(400).json({ error: validationError });
+    if (validationError) throw AppError.badRequest(validationError, 'VALIDATION_ERROR');
 
     const updated = await db.transaction(async (trx) => {
       const [row] = await factoryScope(trx('items'), req, 'items')
@@ -201,9 +194,9 @@ router.put('/:id', authorize(...WRITE_ROLES), async (req, res, next) => {
       return row;
     });
 
-    return res.json(updated);
+    return ok(res, updated);
   } catch (err) {
-    if (err.code === '23505') return res.status(409).json({ error: 'item_code already exists for this factory' });
+    if (err.code === '23505') throw AppError.conflict('item_code already exists for this factory', 'DUPLICATE_ITEM_CODE');
     return next(err);
   }
 });
@@ -213,7 +206,7 @@ router.delete('/:id', authorize('SuperAdmin', 'Admin'), async (req, res, next) =
     const existing = await factoryScope(db('items'), req, 'items')
       .where('items.id', req.params.id)
       .first();
-    if (!existing) return res.status(404).json({ error: 'Item not found' });
+    if (!existing) throw AppError.notFound('Item not found');
 
     const linkedAsset = await factoryScope(db('assets'), req, 'assets')
       .where('assets.item_id', req.params.id)
@@ -221,7 +214,7 @@ router.delete('/:id', authorize('SuperAdmin', 'Admin'), async (req, res, next) =
       .first('assets.id');
 
     if (linkedAsset) {
-      return res.status(409).json({ error: 'Item has linked assets and cannot be archived automatically' });
+      throw AppError.conflict('Item has linked assets and cannot be archived automatically', 'HAS_LINKED_ASSETS');
     }
 
     const updated = await db.transaction(async (trx) => {
@@ -243,7 +236,7 @@ router.delete('/:id', authorize('SuperAdmin', 'Admin'), async (req, res, next) =
       return row;
     });
 
-    return res.json({ success: true, item: updated });
+    return ok(res, { item: updated });
   } catch (err) {
     return next(err);
   }

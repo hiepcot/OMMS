@@ -3,6 +3,7 @@ const db = require('../config/database');
 const { logAudit, parsePagination } = require('../utils/helpers');
 const { authenticate, authorize } = require('../middleware/auth');
 const { factoryScope } = require('../middleware/factory');
+const { ok, created, AppError, paginationMeta } = require('../shared/errors');
 
 // Auth required for all user routes
 // Auth required for all user routes
@@ -28,7 +29,7 @@ router.get('/', async (req, res, next) => {
     const [{ count }] = await query.clone().clearSelect().count('users.id as count');
     const users = await query.orderBy('users.name').limit(limit).offset(offset);
 
-    res.json({ data: users, pagination: { page, limit, total: parseInt(count), totalPages: Math.ceil(parseInt(count) / limit) } });
+    return ok(res, users, paginationMeta(count, page, limit));
   } catch (err) { next(err); }
 });
 
@@ -41,10 +42,10 @@ router.get('/:id', async (req, res, next) => {
       .where('users.id', req.params.id)
       .whereNull('users.deleted_at')
       .first();
-    if (!user) return res.status(404).json({ error: 'User not found' });
+    if (!user) throw AppError.notFound('User not found');
 
     const [{ count: assetCount }] = await factoryScope(db('assets'), req, 'assets').where({ assigned_user_id: req.params.id }).whereNull('deleted_at').count('id as count');
-    res.json({ ...user, assigned_assets: parseInt(assetCount) });
+    return ok(res, { ...user, assigned_assets: parseInt(assetCount) });
   } catch (err) { next(err); }
 });
 
@@ -56,9 +57,9 @@ router.post('/', async (req, res, next) => {
     const password_hash = await bcrypt.hash('changeme', 10);
 
     const targetFactoryId = req.user.role === 'SuperAdmin' ? (factory_id || req.factoryId) : req.factoryId;
-    if (!targetFactoryId) return res.status(400).json({ error: 'factory_id is required' });
+    if (!targetFactoryId) throw AppError.badRequest('factory_id is required', 'FACTORY_REQUIRED');
 
-    const [user] = await db('users')
+    const [newUser] = await db('users')
       .insert({ name, email, password_hash, role: role || 'User', department_id: department_id || null, status: status || 'Active', factory_id: targetFactoryId })
       .returning(['id', 'name', 'email', 'role', 'status', 'factory_id']);
 
@@ -67,11 +68,11 @@ router.post('/', async (req, res, next) => {
       factoryId: targetFactoryId,
       action: 'CREATE',
       entityType: 'user',
-      entityId: user.id,
-      newValues: user,
+      entityId: newUser.id,
+      newValues: newUser,
     });
 
-    res.status(201).json(user);
+    return created(res, newUser);
   } catch (err) { next(err); }
 });
 
@@ -79,7 +80,7 @@ router.post('/', async (req, res, next) => {
 router.put('/:id', async (req, res, next) => {
   try {
     const existing = await factoryScope(db('users'), req).where({ id: req.params.id }).whereNull('deleted_at').first();
-    if (!existing) return res.status(404).json({ error: 'User not found' });
+    if (!existing) throw AppError.notFound('User not found');
 
     const updates = {};
     ['name', 'email', 'role', 'department_id', 'status', 'avatar_url', 'factory_id'].forEach((f) => {
@@ -92,19 +93,19 @@ router.put('/:id', async (req, res, next) => {
       if (updates.role === 'SuperAdmin') delete updates.role;
     }
 
-    const [user] = await factoryScope(db('users'), req).where({ id: req.params.id }).update(updates).returning('*');
+    const [updatedUser] = await factoryScope(db('users'), req).where({ id: req.params.id }).update(updates).returning('*');
 
     await logAudit({
       req,
-      factoryId: user.factory_id,
+      factoryId: updatedUser.factory_id,
       action: 'UPDATE',
       entityType: 'user',
-      entityId: user.id,
+      entityId: updatedUser.id,
       oldValues: existing,
-      newValues: user,
+      newValues: updatedUser,
     });
 
-    res.json(user);
+    return ok(res, updatedUser);
   } catch (err) { next(err); }
 });
 
@@ -114,7 +115,7 @@ router.put('/:id/reset-password', async (req, res, next) => {
     const bcrypt = require('bcryptjs');
     const password_hash = await bcrypt.hash('changeme', 10);
     const existing = await factoryScope(db('users'), req).where({ id: req.params.id }).whereNull('deleted_at').first();
-    if (!existing) return res.status(404).json({ error: 'User not found' });
+    if (!existing) throw AppError.notFound('User not found');
 
     await factoryScope(db('users'), req).where({ id: req.params.id }).update({ password_hash });
 
@@ -128,7 +129,7 @@ router.put('/:id/reset-password', async (req, res, next) => {
       newValues: { password_reset: true },
     });
 
-    res.json({ message: 'Password reset to "changeme"' });
+    return ok(res, { message: 'Password reset to "changeme"' });
   } catch (err) { next(err); }
 });
 
@@ -143,16 +144,16 @@ router.delete('/:id', async (req, res, next) => {
     // ── Guard: Only allow via Offboarding modal (not direct API call) ─────────
     if (req.headers['x-offboarding-confirm'] !== 'true') {
       await trx.rollback();
-      return res.status(403).json({
-        error: 'Không thể xóa user trực tiếp. Vui lòng sử dụng quy trình Offboarding để thu hồi tài sản và vô hiệu hóa tài khoản.',
-        code: 'USE_OFFBOARDING_FLOW',
-      });
+      throw AppError.forbidden(
+        'Không thể xóa user trực tiếp. Vui lòng sử dụng quy trình Offboarding để thu hồi tài sản và vô hiệu hóa tài khoản.',
+        'USE_OFFBOARDING_FLOW',
+      );
     }
 
     // Prevent self-deletion
     if (userId === req.user.id) {
       await trx.rollback();
-      return res.status(400).json({ error: 'Không thể offboard chính mình' });
+      throw AppError.badRequest('Không thể offboard chính mình', 'SELF_OFFBOARD');
     }
 
     const existingUser = await factoryScope(db('users').transacting(trx), req)
@@ -161,7 +162,7 @@ router.delete('/:id', async (req, res, next) => {
       .first();
     if (!existingUser) {
       await trx.rollback();
-      return res.status(404).json({ error: 'User not found' });
+      throw AppError.notFound('User not found');
     }
 
     // 1. Get all assigned assets
@@ -208,7 +209,7 @@ router.delete('/:id', async (req, res, next) => {
     }
 
     await trx.commit();
-    res.json({ message: 'User offboarded successfully', assets_recovered: assets.length });
+    return ok(res, { message: 'User offboarded successfully', assets_recovered: assets.length });
   } catch (err) {
     await trx.rollback();
     next(err);

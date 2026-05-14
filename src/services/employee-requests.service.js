@@ -114,7 +114,7 @@ async function create(req) {
   }
 
   const {
-    full_name, position, department_name, manager_name, manager_email,
+    full_name, position, department_name, manager_name, manager_email, manager_employee_id,
     mobile_phone, office_phone, start_date, software_requirements, other_requirements,
   } = req.body;
   if (!full_name) {
@@ -132,6 +132,7 @@ async function create(req) {
     department_name,
     manager_name,
     manager_email,
+    manager_employee_id: manager_employee_id || null,
     mobile_phone,
     office_phone,
     start_date: start_date || null,
@@ -177,6 +178,23 @@ async function completeOnboarding(req, er, updates) {
       if (dept) deptId = dept.id;
     }
 
+    let managerEmployeeId = er.manager_employee_id || req.body.manager_employee_id || null;
+    if (!managerEmployeeId && er.manager_email) {
+      const manager = await findByEmail(trx, 'employees', er.manager_email.trim().toLowerCase(), targetFactoryId);
+      managerEmployeeId = manager?.id || null;
+    }
+    if (managerEmployeeId) {
+      const manager = await trx('employees')
+        .where({ id: managerEmployeeId, factory_id: targetFactoryId })
+        .whereNull('deleted_at')
+        .first('id');
+      if (!manager) {
+        const err = new Error('Manager employee not found in this factory');
+        err.statusCode = 404;
+        throw err;
+      }
+    }
+
     let employee = await findByEmail(trx, 'employees', cleanEmail, targetFactoryId);
     const employeeData = {
       full_name: er.full_name,
@@ -185,6 +203,7 @@ async function completeOnboarding(req, er, updates) {
       position: er.position,
       department_id: deptId,
       department_name: er.department_name,
+      manager_employee_id: managerEmployeeId,
       factory_id: targetFactoryId,
       start_date: er.start_date || null,
       status: 'Active',
@@ -219,42 +238,46 @@ async function completeOnboarding(req, er, updates) {
       });
     }
 
-    let sysUser = await trx('users')
-      .where(trx.raw('LOWER(email) = ?', [cleanEmail]))
-      .where({ factory_id: targetFactoryId })
-      .first();
+    const provisionUser = req.body.create_user !== false && req.body.create_login !== false;
+    let sysUser = null;
+    if (provisionUser) {
+      sysUser = await trx('users')
+        .where(trx.raw('LOWER(email) = ?', [cleanEmail]))
+        .where({ factory_id: targetFactoryId })
+        .first();
 
-    if (!sysUser) {
-      [sysUser] = await trx('users').insert({
-        name: er.full_name,
-        email: cleanEmail,
-        employee_id: employee.id,
-        role: 'User',
-        factory_id: targetFactoryId,
-        department_id: deptId,
-        password_hash: '$2b$10$placeholder',
-        status: 'Active',
-        created_at: now,
-        updated_at: now,
-      }).returning('*');
-    } else {
-      if (sysUser.employee_id && String(sysUser.employee_id) !== String(employee.id)) {
-        const err = new Error(`Email ${cleanEmail} is already linked to another employee. Enter the new employee's own company email.`);
-        err.statusCode = 409;
-        throw err;
+      if (!sysUser) {
+        [sysUser] = await trx('users').insert({
+          name: er.full_name,
+          email: cleanEmail,
+          employee_id: employee.id,
+          role: 'User',
+          factory_id: targetFactoryId,
+          department_id: deptId,
+          password_hash: '$2b$10$placeholder',
+          status: 'Active',
+          created_at: now,
+          updated_at: now,
+        }).returning('*');
+      } else {
+        if (sysUser.employee_id && String(sysUser.employee_id) !== String(employee.id)) {
+          const err = new Error(`Email ${cleanEmail} is already linked to another employee. Enter the new employee's own company email.`);
+          err.statusCode = 409;
+          throw err;
+        }
+        [sysUser] = await trx('users').where({ id: sysUser.id }).update({
+          name: er.full_name || sysUser.name,
+          employee_id: employee.id,
+          department_id: deptId || sysUser.department_id,
+          status: 'Active',
+          deleted_at: null,
+          updated_at: now,
+        }).returning('*');
       }
-      [sysUser] = await trx('users').where({ id: sysUser.id }).update({
-        name: er.full_name || sysUser.name,
-        employee_id: employee.id,
-        department_id: deptId || sysUser.department_id,
-        status: 'Active',
-        deleted_at: null,
-        updated_at: now,
-      }).returning('*');
     }
 
     [employee] = await trx('employees').where({ id: employee.id }).update({
-      user_id: sysUser.id,
+      user_id: sysUser?.id || null,
       updated_at: now,
     }).returning('*');
 
@@ -275,7 +298,7 @@ async function completeOnboarding(req, er, updates) {
       name: er.full_name || cleanEmail,
       category_id: personnelCat.id,
       is_personnel: true,
-      assigned_user_id: sysUser.id,
+      assigned_user_id: sysUser?.id || null,
       employee_email: cleanEmail,
       employee_phone: er.mobile_phone || er.office_phone || null,
       employee_position: er.position,
@@ -308,7 +331,7 @@ async function completeOnboarding(req, er, updates) {
       onboarding_id: er.id,
       factory_id: targetFactoryId,
       employee_id: employee.id,
-      user_id: sysUser.id,
+      user_id: sysUser?.id || null,
       personnel_asset_id: personnelAsset.id,
       created_by: req.user.id,
       updated_at: now,
@@ -359,7 +382,7 @@ async function completeOnboarding(req, er, updates) {
           throw new Error(`Asset ${asset.asset_tag || asset.name} is not available for onboarding assignment`);
         }
 
-        if (asset.assigned_user_id && String(asset.assigned_user_id) !== String(sysUser.id)) {
+        if (sysUser && asset.assigned_user_id && String(asset.assigned_user_id) !== String(sysUser.id)) {
           throw new Error(`Asset ${asset.asset_tag || asset.name} is already assigned to another user`);
         }
 
@@ -373,7 +396,7 @@ async function completeOnboarding(req, er, updates) {
         }
 
         const [assigned] = await trx('assets').where({ id: asset.id }).update({
-          assigned_user_id: sysUser.id,
+          assigned_user_id: sysUser?.id || null,
           department_id: deptId || asset.department_id,
           current_status: 'Active',
           updated_at: now,
@@ -385,7 +408,7 @@ async function completeOnboarding(req, er, updates) {
           [assignment] = await trx('asset_assignments').insert({
             asset_id: assigned.id,
             employee_id: employee.id,
-            user_id: sysUser.id,
+            user_id: sysUser?.id || null,
             assigned_at: now,
             status: 'Active',
             source: 'onboarding',
@@ -434,7 +457,7 @@ async function completeOnboarding(req, er, updates) {
         const assignment = {
           onboarding_id: er.id,
           employee_id: employee.id,
-          user_id: sysUser.id,
+          user_id: sysUser?.id || null,
           roster_id: rosterRecord.id,
           email: cleanEmail,
           full_name: er.full_name,
@@ -479,7 +502,7 @@ async function completeOnboarding(req, er, updates) {
           [licenseAssignment] = await trx('license_assignments').insert({
             license_id: license.id,
             employee_id: employee.id,
-            user_id: sysUser.id,
+            user_id: sysUser?.id || null,
             software_name: softName,
             assigned_at: now,
             status: 'Active',
@@ -528,8 +551,9 @@ async function completeOnboarding(req, er, updates) {
     const updatedRequest = await repository.updateRequestById(trx, er.id, {
       ...updates,
       employee_id: employee.id,
+      manager_employee_id: managerEmployeeId,
       roster_id: rosterRecord.id,
-      system_user_id: sysUser.id,
+      system_user_id: sysUser?.id || null,
       completed_at: now,
     });
 
@@ -542,7 +566,7 @@ async function completeOnboarding(req, er, updates) {
         employee_id: employee.id,
         email: cleanEmail,
         roster_id: rosterRecord.id,
-        user_id: sysUser.id,
+        user_id: sysUser?.id || null,
         personnel_asset_id: personnelAsset.id,
         licenses: provisionedLicenses.map(l => l.id),
         assigned_assets: assignedAssets.map(a => a.id),

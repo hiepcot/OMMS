@@ -48,12 +48,13 @@ Phase 0 hardening progress:
 
 API response format is inconsistent.
 
-- Some endpoints return raw arrays.
-- Some return `{ data, stats }`.
-- Some return `{ success }`.
-- Errors currently often return `{ error }`.
-
-Recommendation: standardize gradually without breaking the frontend.
+- ~~Some endpoints return raw arrays.~~ → **Partially fixed in session 11**
+- ~~Some return `{ data, stats }`.~~
+- ~~Some return `{ success }`.~~
+- ~~Errors currently often return `{ error }`.~~
+- **Status:** 6 core routes (assets, users, auth, items, profile, categories) now return `{ success, data, pagination? }` with `AppError` for errors.
+- **Remaining:** dashboard, audit, reports, licenses, stock, maintenance, requests, employees, staff, departments, locations still use old format.
+- Standardize gradually without breaking the frontend.
 
 Business logic is still too large in service files.
 
@@ -86,53 +87,19 @@ Frontend text/i18n is inconsistent.
 
 ## Recommended Next Refactor
 
-1. Extract onboarding repository layer.
+1. Continue repository extraction for onboarding/offboarding table writes.
 
-```text
-employee-requests.routes.js
-employee-requests.controller.js
-employee-requests.service.js
-employee-requests.repository.js
-```
+2. Continue API response standardization for remaining routes:
+   - `requests.routes.js`, `employees.routes.js`, `staff.routes.js`
+   - `licenses.routes.js`, `stock.routes.js`
+   - `dashboard.routes.js`, `audit.routes.js`, `reports.routes.js`
+   - `departments.routes.js`, `locations.routes.js`, `maintenance.routes.js`
 
-Suggested repository responsibilities:
+3. Add integration tests with dedicated test database for onboarding rollback.
 
-- find/create/update employee
-- find/create/update user
-- find/create/update staff roster
-- create asset assignment
-- create license assignment
-- write audit log
-- load assignable assets
-- update request status
+4. Add manager linking fields and validation.
 
-2. Add tests around onboarding transaction rollback.
-
-- employee only
-- employee + Microsoft 365
-- employee + laptop
-- employee + license + asset
-- failed license assignment rollback
-- failed asset assignment rollback
-- factory isolation
-
-3. Standardize API error responses for onboarding first.
-
-4. Move license compatibility logic toward explicit software/license domain tables.
-
-5. Add manager linking.
-
-- keep `manager_name` and `manager_email`
-- optionally link to `manager_user_id` or `manager_employee_id`
-- validate manager exists without using manager email as employee email
-
-6. Add a small service for audit logging.
-
-Current audit writes are repeated in several routes/services. A shared audit service should keep insert shape consistent and avoid future schema mismatch bugs.
-
-7. Add a shared status/constants file.
-
-Recent bugs came from mismatched status vocabulary such as `Available` versus `In Storage`. Status values should be centralized.
+5. Begin license domain split: `software_master`, `license_pools`, `license_assignments`.
 
 ## Manual Smoke Tests
 

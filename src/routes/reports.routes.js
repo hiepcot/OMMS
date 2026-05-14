@@ -1,140 +1,151 @@
-/**
- * Reports Routes — Advanced Analytics
- * The Kinetic Vault v2.0 — Phase 2 Operations
- *
- * Endpoints:
- *   GET /api/reports/by-department    — Assets per department
- *   GET /api/reports/by-status        — Status distribution
- *   GET /api/reports/by-category      — Category breakdown
- *   GET /api/reports/eol-forecast     — EOL forecast (next 12 months)
- *   GET /api/reports/cost-summary     — Cost by department
- */
-
 const router = require('express').Router();
-const db = require('../config/database');
 const { authenticate, authorize } = require('../middleware/auth');
-const { factoryScope } = require('../middleware/factory');
+const { logAudit } = require('../utils/helpers');
+const {
+  buildReportData,
+  createExport,
+  createSchedule,
+  dashboardSummary,
+  groupedReports,
+  listSchedules,
+  sendScheduledReport,
+  updateSchedule,
+} = require('../modules/reporting/reporting.service');
 
 router.use(authenticate);
 router.use(authorize('SuperAdmin', 'Admin', 'SuperUser'));
 
-// Helper: scope query by role (removed, rely on factoryScope)
-function applyRbac(query, user) {
-  return query;
+function filtersFromQuery(query) {
+  return {
+    date_from: query.date_from || null,
+    date_to: query.date_to || null,
+    department_id: query.department_id || null,
+    location_id: query.location_id || null,
+    status: query.status || null,
+    category_id: query.category_id || null,
+    type: query.type || null,
+  };
 }
 
-// GET /api/reports/by-department
+router.get('/summary', async (req, res, next) => {
+  try {
+    const filters = filtersFromQuery(req.query);
+    const [summary, groups] = await Promise.all([
+      dashboardSummary(req, filters),
+      groupedReports(req, filters),
+    ]);
+    res.json({ summary, groups });
+  } catch (err) { next(err); }
+});
+
+router.get('/data/:reportType', async (req, res, next) => {
+  try {
+    const data = await buildReportData(req, req.params.reportType, filtersFromQuery(req.query));
+    res.json({ data });
+  } catch (err) { next(err); }
+});
+
+router.get('/export', async (req, res, next) => {
+  try {
+    const report = await createExport(req, {
+      reportType: req.query.report_type || req.query.report || 'all',
+      format: req.query.format || 'csv',
+      filters: filtersFromQuery(req.query),
+    });
+    res.setHeader('Content-Type', report.contentType);
+    res.setHeader('Content-Disposition', `attachment; filename="${report.filename}"`);
+    res.send(report.buffer);
+  } catch (err) { next(err); }
+});
+
+router.get('/schedules', async (req, res, next) => {
+  try {
+    res.json({ data: await listSchedules(req) });
+  } catch (err) { next(err); }
+});
+
+router.post('/schedules', async (req, res, next) => {
+  try {
+    const row = await createSchedule(req, req.body);
+    await logAudit({ req, action: 'CREATE', entityType: 'report_schedule', entityId: row.id, newValues: row });
+    res.status(201).json({ data: row });
+  } catch (err) { next(err); }
+});
+
+router.put('/schedules/:id', async (req, res, next) => {
+  try {
+    const row = await updateSchedule(req, req.params.id, req.body);
+    if (!row) return res.status(404).json({ error: 'Report schedule not found' });
+    await logAudit({ req, action: 'UPDATE', entityType: 'report_schedule', entityId: row.id, newValues: row });
+    res.json({ data: row });
+  } catch (err) { next(err); }
+});
+
+router.post('/schedules/:id/send-now', async (req, res, next) => {
+  try {
+    const schedules = await listSchedules(req);
+    const schedule = schedules.find(row => String(row.id) === String(req.params.id));
+    if (!schedule) return res.status(404).json({ error: 'Report schedule not found' });
+    const updated = await sendScheduledReport(schedule, req);
+    await logAudit({ req, action: 'SEND', entityType: 'report_schedule', entityId: schedule.id, newValues: updated });
+    res.json({ data: updated });
+  } catch (err) { next(err); }
+});
+
+// Compatibility endpoints used by the existing React reports page.
 router.get('/by-department', async (req, res, next) => {
   try {
-    let query = factoryScope(db('assets'), req, 'assets')
-      .select('departments.name as department', db.raw('COUNT(*) as total'))
-      .leftJoin('departments', 'assets.department_id', 'departments.id')
-      .whereNull('assets.deleted_at')
-      .where('assets.is_personnel', false)
-      .groupBy('departments.name')
-      .orderBy('total', 'desc');
-
-    query = applyRbac(query, req.user);
-    const data = await query;
-    res.json({ data });
+    const groups = await groupedReports(req, filtersFromQuery(req.query));
+    res.json({ data: groups.by_department.map(row => ({ department: row.name, total: row.total })) });
   } catch (err) { next(err); }
 });
 
-// GET /api/reports/by-status
 router.get('/by-status', async (req, res, next) => {
   try {
-    let query = factoryScope(db('assets'), req)
-      .select('current_status as status', db.raw('COUNT(*) as total'))
-      .whereNull('deleted_at')
-      .where('is_personnel', false)
-      .groupBy('current_status')
-      .orderBy('total', 'desc');
-
-    const data = await query;
-    res.json({ data });
+    const groups = await groupedReports(req, filtersFromQuery(req.query));
+    res.json({ data: groups.by_status.map(row => ({ status: row.name, total: row.total })) });
   } catch (err) { next(err); }
 });
 
-// GET /api/reports/by-category
 router.get('/by-category', async (req, res, next) => {
   try {
-    let query = factoryScope(db('assets'), req, 'assets')
-      .select(
-        'asset_categories.name as category',
-        'asset_categories.icon',
-        db.raw('COUNT(*) as total'),
-        db.raw("SUM(CASE WHEN assets.current_status = 'Active' THEN 1 ELSE 0 END) as active_count"),
-        db.raw("SUM(CASE WHEN assets.current_status = 'Maintenance' THEN 1 ELSE 0 END) as maintenance_count"),
-      )
-      .leftJoin('asset_categories', 'assets.category_id', 'asset_categories.id')
-      .whereNull('assets.deleted_at')
-      .where('assets.is_personnel', false)
-      .groupBy('asset_categories.name', 'asset_categories.icon')
-      .orderBy('total', 'desc');
+    const groups = await groupedReports(req, filtersFromQuery(req.query));
+    res.json({ data: groups.by_category.map(row => ({ category: row.name, total: row.total, active_count: 0, maintenance_count: 0 })) });
+  } catch (err) { next(err); }
+});
 
-    query = applyRbac(query, req.user);
-    const data = await query;
+router.get('/eol-forecast', async (req, res, next) => {
+  try {
+    const assets = (await buildReportData(req, 'assets', filtersFromQuery(req.query))).assets;
+    const now = new Date();
+    const data = [];
+    for (let i = 0; i < 12; i++) {
+      const start = new Date(now.getFullYear(), now.getMonth() + i, 1);
+      const end = new Date(now.getFullYear(), now.getMonth() + i + 1, 0, 23, 59, 59);
+      data.push({
+        month: start.toISOString().slice(0, 7),
+        count: assets.filter(row => row.warranty_expires && new Date(row.warranty_expires) >= start && new Date(row.warranty_expires) <= end).length,
+      });
+    }
     res.json({ data });
   } catch (err) { next(err); }
 });
 
-// GET /api/reports/eol-forecast
-// Returns assets reaching EOL in each of the next 12 months
-router.get('/eol-forecast', async (req, res, next) => {
-  try {
-    const now = new Date();
-    const forecast = [];
-
-    for (let i = 0; i < 12; i++) {
-      const monthStart = new Date(now.getFullYear(), now.getMonth() + i, 1);
-      const monthEnd   = new Date(now.getFullYear(), now.getMonth() + i + 1, 0);
-
-      let query = factoryScope(db('assets'), req)
-        .whereNull('deleted_at')
-        .where('is_personnel', false)
-        .where('warranty_expires', '>=', monthStart)
-        .where('warranty_expires', '<=', monthEnd);
-
-      const [{ count }] = await query.count('id as count');
-      forecast.push({
-        month: monthStart.toISOString().slice(0, 7), // YYYY-MM
-        count: parseInt(count),
-      });
-    }
-
-    res.json({ data: forecast });
-  } catch (err) { next(err); }
-});
-
-// GET /api/reports/cost-summary
 router.get('/cost-summary', async (req, res, next) => {
   try {
-    let query = factoryScope(db('assets'), req, 'assets')
-      .select(
-        'departments.name as department',
-        db.raw('COUNT(*) as asset_count'),
-        db.raw('COALESCE(SUM(assets.purchase_cost), 0) as total_cost'),
-        db.raw('COALESCE(AVG(assets.purchase_cost), 0) as avg_cost'),
-        db.raw("COALESCE(SUM(CASE WHEN assets.current_status = 'Active' THEN assets.purchase_cost ELSE 0 END), 0) as active_value"),
-      )
-      .leftJoin('departments', 'assets.department_id', 'departments.id')
-      .whereNull('assets.deleted_at')
-      .where('assets.is_personnel', false)
-      .groupBy('departments.name')
-      .orderBy('total_cost', 'desc');
-
-    query = applyRbac(query, req.user);
-    const data = await query;
-
-    const formattedData = data.map(row => ({
+    const assets = (await buildReportData(req, 'assets', filtersFromQuery(req.query))).assets;
+    const grouped = Object.values(assets.reduce((acc, row) => {
+      const key = row.department || 'Unknown';
+      acc[key] ||= { department: key, asset_count: 0, total_cost: 0, active_value: 0 };
+      acc[key].asset_count += 1;
+      acc[key].total_cost += Number(row.purchase_cost || 0);
+      if (row.current_status === 'Active') acc[key].active_value += Number(row.purchase_cost || 0);
+      return acc;
+    }, {})).map(row => ({
       ...row,
-      total_cost: parseFloat(row.total_cost),
-      avg_cost: parseFloat(row.avg_cost),
-      active_value: parseFloat(row.active_value),
-      asset_count: parseInt(row.asset_count),
-    }));
-
-    res.json({ data: formattedData });
+      avg_cost: row.asset_count ? row.total_cost / row.asset_count : 0,
+    })).sort((a, b) => b.total_cost - a.total_cost);
+    res.json({ data: grouped });
   } catch (err) { next(err); }
 });
 

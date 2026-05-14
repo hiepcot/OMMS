@@ -15,7 +15,7 @@ const catColors = {
 // ─── Item Editor Modal ────────────────────────────────────────────────────────
 function ItemEditor({ checklist, onClose, showToast }) {
   const [items, setItems]     = useState([]);
-  const [newLabel, setNewLabel] = useState('');
+  const [itemForm, setItemForm] = useState({ label:'', item_type:'pass_fail', unit:'', min_value:'', max_value:'' });
   const [loading, setLoading]  = useState(true);
 
   useEffect(() => {
@@ -26,11 +26,11 @@ function ItemEditor({ checklist, onClose, showToast }) {
   }, [checklist.id]);
 
   async function addItem() {
-    if (!newLabel.trim()) return;
+    if (!itemForm.label.trim()) return;
     try {
-      const item = await api.addChecklistItem(checklist.id, newLabel.trim());
+      const item = await api.addChecklistItem(checklist.id, itemForm);
       setItems(prev => [...prev, item]);
-      setNewLabel('');
+      setItemForm({ label:'', item_type:'pass_fail', unit:'', min_value:'', max_value:'' });
     } catch(e) { showToast(e.message, 'error'); }
   }
 
@@ -43,7 +43,7 @@ function ItemEditor({ checklist, onClose, showToast }) {
 
   return (
     <div className="modal-overlay">
-      <div className="modal-content" style={{ maxWidth: 520 }}>
+      <div className="modal-content" style={{ maxWidth: 820 }}>
         <div className="modal-header">
           <h2>
             <span className="material-symbols-outlined icon-sm" style={{ verticalAlign:'middle', marginRight:6 }}>checklist</span>
@@ -77,6 +77,9 @@ function ItemEditor({ checklist, onClose, showToast }) {
                   display:'flex', alignItems:'center', justifyContent:'center',
                   fontSize:'0.72rem', fontWeight:700, color:'var(--text-muted)' }}>{idx+1}</span>
                 <span style={{ flex:1 }}>{item.label}</span>
+                <span className="badge" style={{ background:'var(--surface-3)', color:'var(--text-muted)' }}>
+                  {item.item_type || 'pass_fail'}{item.unit ? ` - ${item.unit}` : ''}
+                </span>
                 <button className="btn btn-ghost btn-sm" style={{ color:'var(--danger)', padding:'2px 6px' }}
                   onClick={() => deleteItem(item.id)}>
                   <span className="material-symbols-outlined icon-sm">delete</span>
@@ -92,11 +95,19 @@ function ItemEditor({ checklist, onClose, showToast }) {
           </div>
         )}
 
-        <div style={{ display:'flex', gap:8 }}>
+        <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(110px, 1fr))', gap:8, alignItems:'end' }}>
           <input className="form-input" placeholder="Add a step..."
-            value={newLabel} onChange={e => setNewLabel(e.target.value)}
+            value={itemForm.label} onChange={e => setItemForm({...itemForm, label:e.target.value})}
             onKeyDown={e => e.key === 'Enter' && addItem()} />
-          <button className="btn btn-primary btn-sm" onClick={addItem} disabled={!newLabel.trim()}>
+          <select className="form-select" value={itemForm.item_type} onChange={e => setItemForm({...itemForm, item_type:e.target.value})}>
+            <option value="pass_fail">Pass/Fail</option>
+            <option value="measurement">Measurement</option>
+            <option value="text">Text</option>
+          </select>
+          <input className="form-input" placeholder="Unit" value={itemForm.unit} onChange={e => setItemForm({...itemForm, unit:e.target.value})} />
+          <input className="form-input" type="number" placeholder="Min" value={itemForm.min_value} onChange={e => setItemForm({...itemForm, min_value:e.target.value})} />
+          <input className="form-input" type="number" placeholder="Max" value={itemForm.max_value} onChange={e => setItemForm({...itemForm, max_value:e.target.value})} />
+          <button className="btn btn-primary btn-sm" onClick={addItem} disabled={!itemForm.label.trim()}>
             <span className="material-symbols-outlined icon-sm">add</span>
           </button>
         </div>

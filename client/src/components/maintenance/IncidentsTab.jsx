@@ -8,7 +8,7 @@ const stColors = { Open:'var(--warning)', Investigating:'var(--info)', Resolved:
 export default function IncidentsTab({ incidents, assets, users, isAdmin, onRefresh, api, showToast }) {
   const { t } = useI18n();
   const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState({ title:'', description:'', severity:'Medium', asset_id:'', assigned_to:'' });
+  const [form, setForm] = useState({ title:'', description:'', severity:'Medium', asset_id:'', assigned_to:'', line_name:'', downtime_minutes:'' });
 
   async function submit(e) {
     e.preventDefault();
@@ -34,11 +34,19 @@ export default function IncidentsTab({ incidents, assets, users, isAdmin, onRefr
     catch(err) { showToast(err.message, 'error'); }
   }
 
+  async function createWorkOrder(incident) {
+    try {
+      await api.createIncidentWorkOrder(incident.id);
+      showToast('Work order created', 'success');
+      onRefresh();
+    } catch(err) { showToast(err.message, 'error'); }
+  }
+
   return (
     <>
       {isAdmin && (
         <div style={{ marginBottom: 16, display:'flex', justifyContent:'flex-end' }}>
-          <button className="btn btn-primary" onClick={() => { setForm({ title:'', description:'', severity:'Medium', asset_id:'', assigned_to:'' }); setShowForm(true); }}>
+          <button className="btn btn-primary" onClick={() => { setForm({ title:'', description:'', severity:'Medium', asset_id:'', assigned_to:'', line_name:'', downtime_minutes:'' }); setShowForm(true); }}>
             <span className="material-symbols-outlined">add</span> {t.maintenance?.reportIncident || 'Report Incident'}
           </button>
         </div>
@@ -86,9 +94,17 @@ export default function IncidentsTab({ incidents, assets, users, isAdmin, onRefr
                 <td>{inc.downtime_minutes ? `${inc.downtime_minutes} min` : '—'}</td>
                 {isAdmin && (
                   <td>
-                    <button className="btn btn-ghost btn-sm" style={{ color:'var(--danger)' }} onClick={() => deleteInc(inc.id)}>
-                      <span className="material-symbols-outlined icon-sm">delete</span>
-                    </button>
+                    <div style={{ display:'flex', gap:4 }}>
+                      {!inc.work_order_id && inc.asset_id && (
+                        <button className="btn btn-ghost btn-sm" onClick={() => createWorkOrder(inc)} title="Create work order">
+                          <span className="material-symbols-outlined icon-sm">build</span>
+                        </button>
+                      )}
+                      {inc.work_order_id && <span className="badge" style={{ background:'var(--surface-2)' }}>WO-{inc.work_order_id}</span>}
+                      <button className="btn btn-ghost btn-sm" style={{ color:'var(--danger)' }} onClick={() => deleteInc(inc.id)}>
+                        <span className="material-symbols-outlined icon-sm">delete</span>
+                      </button>
+                    </div>
                   </td>
                 )}
               </tr>
@@ -130,6 +146,16 @@ export default function IncidentsTab({ incidents, assets, users, isAdmin, onRefr
                     onChange={(id) => setForm({...form, asset_id: id})}
                     placeholder={t.maintenance?.selectAsset || '-- Search asset --'}
                   />
+                </div>
+              </div>
+              <div style={{ display:'grid', gridTemplateColumns:'1fr 1fr', gap:16 }}>
+                <div className="form-group">
+                  <label className="form-label">Line</label>
+                  <input type="text" className="form-input" value={form.line_name || ''} onChange={e => setForm({...form, line_name:e.target.value})} />
+                </div>
+                <div className="form-group">
+                  <label className="form-label">Downtime (min)</label>
+                  <input type="number" className="form-input" min="0" step="1" value={form.downtime_minutes || ''} onChange={e => setForm({...form, downtime_minutes:e.target.value})} />
                 </div>
               </div>
               <div className="form-group">

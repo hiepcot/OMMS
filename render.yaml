@@ -3,6 +3,7 @@ services:
     name: kinetic-vault-api
     env: node
     plan: free
+    healthCheckPath: /api/health
     buildCommand: npm install
     startCommand: npm run migrate && npm run seed && npm start
     envVars:

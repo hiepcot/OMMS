@@ -1,0 +1,30 @@
+# Antigravity Allowed Commands
+
+You may run these commands without asking me:
+
+- npm install
+- npm run dev
+- npm run build
+- npm test
+- npm run lint
+- npx prisma generate
+- npx prisma migrate dev
+- docker compose up -d
+- docker compose down
+- docker compose logs
+- git status
+- git diff
+- git branch
+
+You must ask before running:
+
+- delete files or folders
+- modify Windows registry
+- change firewall
+- change execution policy
+- install global packages
+- run commands as Administrator
+- change database schema in production
+- remove Docker volumes
+- reset database
+- force push Git

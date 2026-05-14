@@ -1,13 +1,14 @@
 const router = require('express').Router();
 const db = require('../config/database');
 const { logAudit, parsePagination } = require('../utils/helpers');
-const { authenticate } = require('../middleware/auth');
+const { authenticate, authorize } = require('../middleware/auth');
 const { factoryScope } = require('../middleware/factory');
 const {
   findDeptApprover,
   getForwardStage,
   recordWorkflow,
 } = require('../core/workflow');
+const { ok, created, AppError, paginationMeta } = require('../shared/errors');
 
 router.use(authenticate);
 
@@ -123,7 +124,7 @@ router.get('/', async (req, res, next) => {
         r.current_stage?.startsWith('forwarded') && r.forwarded_to_user === req.user.id),
     };
 
-    res.json({ data: enriched, grouped, pagination: { page, limit, total: parseInt(count) } });
+    return res.json({ success: true, data: enriched, pagination: paginationMeta(count, page, limit), grouped });
   } catch (err) { next(err); }
 });
 
@@ -144,14 +145,14 @@ router.get('/:id', async (req, res, next) => {
       .where('requests.id', req.params.id)
       .first();
 
-    if (!request) return res.status(404).json({ error: 'Not found' });
+    if (!request) throw AppError.notFound('Request not found');
 
     // Fetch workflow timeline
     const workflow = await db('request_workflow')
       .where({ request_id: request.id })
       .orderBy('created_at', 'asc');
 
-    res.json({ ...request, stage_label: STAGE_LABELS[request.current_stage], workflow });
+    return ok(res, { ...request, stage_label: STAGE_LABELS[request.current_stage], workflow });
   } catch (err) { next(err); }
 });
 
@@ -172,7 +173,7 @@ router.post('/', async (req, res, next) => {
     const initialStatus = isDirectToIT ? 'In Progress' : 'New';
 
     const request = await db.transaction(async trx => {
-      const [created] = await trx('requests').insert({
+      const [newReq] = await trx('requests').insert({
       requested_by:  req.user?.id,
       factory_id:    req.factoryId,
       asset_id,
@@ -188,14 +189,14 @@ router.post('/', async (req, res, next) => {
       }).returning('*');
 
     // Record "submitted" workflow event
-    await recordWorkflow(created.id, 'submitted', req.user, {
+    await recordWorkflow(newReq.id, 'submitted', req.user, {
       toStage: initialStage,
       conn: trx,
       note: `Yêu cầu được tạo bởi ${req.user.name}`,
     });
 
       if (isDirectToIT) {
-        await recordWorkflow(created.id, 'forwarded', req.user, {
+        await recordWorkflow(newReq.id, 'forwarded', req.user, {
         fromStage: 'submitted',
         toStage: 'forwarded_it',
         forwardedTo: 'IT',
@@ -209,17 +210,17 @@ router.post('/', async (req, res, next) => {
         db: trx,
         action: 'CREATE',
         entityType: 'request',
-        entityId: created.id,
-        newValues: created,
+        entityId: newReq.id,
+        newValues: newReq,
       });
 
-      return created;
+      return newReq;
     });
 
     // Look up dept approver
     const approver = await findDeptApprover(deptId);
 
-    res.status(201).json({
+    return created(res, {
       ...request,
       stage_label: STAGE_LABELS[request.current_stage],
       routed_to: (!isDirectToIT && approver) ? { name: approver.name, email: approver.email } : null,
@@ -241,9 +242,8 @@ router.post('/:id/approve', async (req, res, next) => {
       toStage:   'approved',
       note,
     });
-    if (!updated) return res.status(404).json({ error: 'Not found' });
-
-    res.json({ ...updated, stage_label: STAGE_LABELS['approved'] });
+    if (!updated) throw AppError.notFound('Request not found');
+    return ok(res, { ...updated, stage_label: STAGE_LABELS['approved'] });
   } catch (err) { next(err); }
 });
 
@@ -253,7 +253,7 @@ router.post('/:id/approve', async (req, res, next) => {
 router.post('/:id/reject', async (req, res, next) => {
   try {
     const { reason } = req.body;
-    if (!reason) return res.status(400).json({ error: 'Rejection reason is required' });
+    if (!reason) throw AppError.badRequest('Rejection reason is required', 'REASON_REQUIRED');
 
     const updated = await updateRequestWithWorkflow(req, {
       current_stage:    'rejected',
@@ -264,9 +264,8 @@ router.post('/:id/reject', async (req, res, next) => {
       toStage:   'rejected',
       note:      reason,
     });
-    if (!updated) return res.status(404).json({ error: 'Not found' });
-
-    res.json({ ...updated, stage_label: STAGE_LABELS['rejected'] });
+    if (!updated) throw AppError.notFound('Request not found');
+    return ok(res, { ...updated, stage_label: STAGE_LABELS['rejected'] });
   } catch (err) { next(err); }
 });
 
@@ -277,7 +276,7 @@ router.post('/:id/forward', async (req, res, next) => {
   try {
     const { to_team, to_user_id, note } = req.body;
     // to_team: 'IT' | 'Maintenance' | 'Admin' | 'External'
-    if (!to_team) return res.status(400).json({ error: 'to_team is required' });
+    if (!to_team) throw AppError.badRequest('to_team is required', 'TO_TEAM_REQUIRED');
 
     const newStage = getForwardStage(to_team);
 
@@ -291,9 +290,8 @@ router.post('/:id/forward', async (req, res, next) => {
       forwardedTo: to_team,
       note,
     });
-    if (!updated) return res.status(404).json({ error: 'Not found' });
-
-    res.json({ ...updated, stage_label: STAGE_LABELS[newStage] || `Forwarded to ${to_team}` });
+    if (!updated) throw AppError.notFound('Request not found');
+    return ok(res, { ...updated, stage_label: STAGE_LABELS[newStage] || `Forwarded to ${to_team}` });
   } catch (err) { next(err); }
 });
 
@@ -312,9 +310,8 @@ router.post('/:id/resolve', async (req, res, next) => {
       toStage:   'resolved',
       note,
     });
-    if (!updated) return res.status(404).json({ error: 'Not found' });
-
-    res.json({ ...updated, stage_label: STAGE_LABELS['resolved'] });
+    if (!updated) throw AppError.notFound('Request not found');
+    return ok(res, { ...updated, stage_label: STAGE_LABELS['resolved'] });
   } catch (err) { next(err); }
 });
 
@@ -324,11 +321,11 @@ router.post('/:id/resolve', async (req, res, next) => {
 router.post('/:id/comment', async (req, res, next) => {
   try {
     const { note } = req.body;
-    if (!note) return res.status(400).json({ error: 'Note is required' });
+    if (!note) throw AppError.badRequest('Note is required', 'NOTE_REQUIRED');
     const req_ = await factoryScope(db('requests'), req, 'requests')
       .where({ id: req.params.id })
       .first();
-    if (!req_) return res.status(404).json({ error: 'Not found' });
+    if (!req_) throw AppError.notFound('Request not found');
 
     await db.transaction(async trx => {
       await recordWorkflow(req.params.id, 'commented', req.user, {
@@ -348,7 +345,7 @@ router.post('/:id/comment', async (req, res, next) => {
       });
     });
 
-    res.json({ success: true });
+    return ok(res, { commented: true });
   } catch (err) { next(err); }
 });
 
@@ -360,7 +357,7 @@ router.get('/:id/workflow', async (req, res, next) => {
     const request = await factoryScope(db('requests'), req, 'requests')
       .where({ id: req.params.id })
       .first('id');
-    if (!request) return res.status(404).json({ error: 'Not found' });
+    if (!request) throw AppError.notFound('Request not found');
 
     const workflow = await db('request_workflow')
       .where({ request_id: req.params.id })
@@ -371,13 +368,73 @@ router.get('/:id/workflow', async (req, res, next) => {
       stage_label: STAGE_LABELS[w.to_stage] || w.to_stage,
     }));
 
-    res.json(labeled);
+    return ok(res, labeled);
   } catch (err) { next(err); }
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PUT /api/requests/:id  — Legacy update (kept for compatibility)
 // ─────────────────────────────────────────────────────────────────────────────
+// POST /api/requests/:id/work-order — create a linked execution work order
+router.post('/:id/work-order', authorize('SuperAdmin', 'Admin', 'SuperUser'), async (req, res, next) => {
+  try {
+    const result = await db.transaction(async trx => {
+      const request = await factoryScope(trx('requests'), req, 'requests')
+        .where({ id: req.params.id })
+        .forUpdate()
+        .first();
+      if (!request) throw AppError.notFound('Request not found');
+
+      const [workOrder] = await trx('work_orders').insert({
+        request_id: request.id,
+        asset_id: req.body.asset_id || request.asset_id || null,
+        title: req.body.title || request.title,
+        description: req.body.description || request.description,
+        type: req.body.type || 'Repair',
+        priority: req.body.priority || request.priority || 'Medium',
+        status: req.body.status || 'Pending',
+        assigned_to: req.body.assigned_to || null,
+        scheduled_date: req.body.scheduled_date || null,
+        factory_id: request.factory_id || req.factoryId,
+        cost_center_id: req.body.cost_center_id || request.cost_center_id || null,
+        budget_code: req.body.budget_code || request.budget_code || null,
+        created_by: req.user?.id || null,
+      }).returning('*');
+
+      const [updatedRequest] = await trx('requests')
+        .where({ id: request.id })
+        .update({
+          work_order_id: workOrder.id,
+          current_stage: request.current_stage === 'pending_approval' ? 'approved' : request.current_stage,
+          status: request.status === 'New' ? 'In Progress' : request.status,
+        })
+        .returning('*');
+
+      await recordWorkflow(request.id, 'work_order_created', req.user, {
+        fromStage: request.current_stage,
+        toStage: updatedRequest.current_stage,
+        note: `Work order #${workOrder.id} created`,
+        conn: trx,
+      });
+
+      await logAudit({
+        req,
+        db: trx,
+        action: 'CREATE',
+        entityType: 'work_order',
+        entityId: workOrder.id,
+        oldValues: request,
+        newValues: workOrder,
+        factoryId: workOrder.factory_id,
+      });
+
+      return { request: updatedRequest, workOrder };
+    });
+
+    return created(res, result);
+  } catch (err) { next(err); }
+});
+
 router.put('/:id', async (req, res, next) => {
   try {
     const updates = {};
@@ -389,9 +446,9 @@ router.put('/:id', async (req, res, next) => {
     const old = await factoryScope(db('requests'), req)
       .where({ id: req.params.id })
       .first();
-    if (!old) return res.status(404).json({ error: 'Not found' });
+    if (!old) throw AppError.notFound('Request not found');
 
-    const [request] = await factoryScope(db('requests'), req)
+    const [updatedReq] = await factoryScope(db('requests'), req)
       .where({ id: req.params.id }).update(updates).returning('*');
     await logAudit({
       req,
@@ -399,9 +456,9 @@ router.put('/:id', async (req, res, next) => {
       entityType: 'request',
       entityId: req.params.id,
       oldValues: old,
-      newValues: request,
+      newValues: updatedReq,
     });
-    res.json(request);
+    return ok(res, updatedReq);
   } catch (err) { next(err); }
 });
 

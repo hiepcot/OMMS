@@ -189,9 +189,16 @@ function findPersonnelAssetByEmail(req, email) {
 
 function listRequests(req, isHR) {
   let query = factoryScope(db('employee_requests'), req, 'employee_requests')
-    .select('employee_requests.*', 'u1.name as requester_name', 'u2.name as assigned_to_name')
+    .select(
+      'employee_requests.*',
+      'u1.name as requester_name',
+      'u2.name as assigned_to_name',
+      'manager.full_name as manager_employee_name',
+      'manager.email as manager_employee_email',
+    )
     .leftJoin('users as u1', 'employee_requests.requested_by', 'u1.id')
     .leftJoin('users as u2', 'employee_requests.assigned_to', 'u2.id')
+    .leftJoin('employees as manager', 'employee_requests.manager_employee_id', 'manager.id')
     .orderBy('employee_requests.created_at', 'desc');
 
   if (!isHR) query = query.where('employee_requests.requested_by', req.user.id);

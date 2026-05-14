@@ -100,7 +100,7 @@ async function seed() {
 
     // Batch insert assets
     for (let i = 0; i < assets.length; i += 10) {
-      await db('assets').insert(assets.slice(i, i + 10));
+      await db('assets').insert(assets.slice(i, i + 10)).onConflict('asset_tag').ignore();
       count += Math.min(10, assets.length - i);
       process.stdout.write(`  ✅ ${count}/80 assets\r`);
     }
@@ -135,7 +135,7 @@ async function seed() {
         notes: `Factory warehouse item — seeded`,
         created_at: new Date(),
         updated_at: new Date(),
-      });
+      }).onConflict('asset_tag').ignore();
 
       wCount++;
       process.stdout.write(`  ✅ ${wCount}/${consumables.length} consumables\r`);

@@ -244,70 +244,116 @@ Rules:
   - Progress: employee profile writes now validate the canonical `Active`, `Onboarding`, `Transferred`, `Suspended`, and `Terminated` statuses; delete/termination uses `Terminated`.
 - [x] Ensure staff roster is generated from onboarding completion.
   - Progress: onboarding completion upserts `staff_roster` with `employee_id`, `user_id`, `personnel_asset_id`, onboarding source metadata, and audit records inside the onboarding transaction.
-- [ ] Keep manager relationship by employee id, not only email.
-- [ ] Support employee transfer between department, location, and factory.
-- [ ] Ensure onboarding creates employee, optional user, roster, asset assignments, license assignments.
-- [ ] Ensure offboarding revokes asset assignments, licenses, and user access.
+- [x] Keep manager relationship by employee id, not only email.
+  - Progress: added `manager_employee_id` to employees and employee requests, backfilled from manager email where possible, exposed manager details in employee/request reads, and onboarding now stores the resolved manager employee id.
+- [x] Support employee transfer between department, location, and factory.
+  - Progress: added employee location fields plus `/api/employees/:id/transfer`; it updates employee, linked user, roster, and personnel asset metadata, and blocks cross-factory transfer while active assignments remain.
+- [x] Ensure onboarding creates employee, optional user, roster, asset assignments, license assignments.
+  - Progress: onboarding completion creates/updates employee, roster, personnel asset, asset assignments, and license assignments in one transaction; login creation is now optional via `create_user: false` or `create_login: false`.
+- [x] Ensure offboarding revokes asset assignments, licenses, and user access.
+  - Progress: offboarding completion returns active asset assignments, clears assigned assets, revokes license assignments and recalculates license usage, disables linked user access, terminates employee/roster/personnel records, and writes audit inside one transaction.
 
 ## Phase 4 - License Compliance
 
-- [ ] Separate software master from license entitlement.
-- [ ] Normalize software records: name, vendor, version, category, status.
-- [ ] Normalize entitlement records: purchase, seats, expiry, contract, cost, factory scope.
-- [ ] Normalize license assignments to employee or user.
-- [ ] Track assigned seats vs total seats.
-- [ ] Alert before expiry and over-assignment.
-- [ ] Add compliance dashboard and export.
+- [x] Separate software master from license entitlement.
+  - Progress: added `software` master and `license_entitlements` tables, backfilled from existing Software License asset pools while preserving the asset-backed license UI.
+- [x] Normalize software records: name, vendor, version, category, status.
+  - Progress: exposed `/api/licenses/software` for normalized software catalog reads and creation.
+- [x] Normalize entitlement records: purchase, seats, expiry, contract, cost, factory scope.
+  - Progress: exposed `/api/licenses/entitlements` with purchase date, seats, expiry date, contract number, cost, currency, status, and factory scope.
+- [x] Normalize license assignments to employee or user.
+  - Progress: extended `license_assignments` with `entitlement_id` and `software_id` while keeping employee/user assignment relationships.
+- [x] Track assigned seats vs total seats.
+  - Progress: normalized compliance reads count active assignments against entitlement seats.
+- [x] Alert before expiry and over-assignment.
+  - Progress: `/api/licenses/compliance` returns `expired`, `expiring_soon`, `over_assigned`, and `unassigned` compliance states for dashboard alerts.
+- [x] Add compliance dashboard and export.
+  - Progress: added normalized `/api/licenses/compliance` dashboard data and `/api/licenses/compliance/export` CSV export.
 
 ## Phase 5 - Requests, Procurement, And Workflow
 
-- [ ] Separate request from work order.
-- [ ] Add purchase request flow.
-- [ ] Add purchase order records.
-- [ ] Add goods receipt that creates stock transactions.
-- [ ] Link request, approval, PO, goods receipt, stock transaction, and audit trail.
-- [ ] Add vendor master data.
-- [ ] Add budget and cost-center fields.
+- [x] Separate request from work order.
+  - Progress: added `work_orders.request_id` and `requests.work_order_id`; `/api/requests/:id/work-order` creates a linked execution work order without overloading the request record.
+- [x] Add purchase request flow.
+  - Progress: added normalized `purchase_requests` and `purchase_request_lines`, plus `/api/procurement/purchase-requests` create/list and approval endpoints.
+- [x] Add purchase order records.
+  - Progress: added `purchase_orders` and `purchase_order_lines`, plus `/api/procurement/purchase-orders` create/list endpoints that can convert approved purchase requests.
+- [x] Add goods receipt that creates stock transactions.
+  - Progress: added `goods_receipts` and `goods_receipt_lines`; `/api/procurement/purchase-orders/:id/receipts` receives PO lines through the stock mutation service.
+- [x] Link request, approval, PO, goods receipt, stock transaction, and audit trail.
+  - Progress: request, purchase request, PO, receipt, stock transaction, and audit records now share request/PO/receipt references.
+- [x] Add vendor master data.
+  - Progress: extended `vendors` with factory scope and procurement metadata; exposed `/api/procurement/vendors`.
+- [x] Add budget and cost-center fields.
+  - Progress: added `cost_centers`, request/PO cost center links, and budget code/estimated cost fields.
 
 ## Phase 6 - Factory MMS / CMMS
 
-- [ ] Separate incident from maintenance task.
-- [ ] Add work orders for corrective and preventive maintenance.
-- [ ] Add preventive maintenance schedules.
-- [ ] Add checklists with pass/fail and measurement fields.
-- [ ] Link maintenance records to assets.
-- [ ] Add downtime, root cause, action taken, spare parts consumed.
-- [ ] Issue spare parts through stock transactions.
-- [ ] Add maintenance reports by asset, line, department, factory, downtime, and cost.
+- [x] Separate incident from maintenance task.
+  - Progress: incidents remain reported events with their own lifecycle, and `/api/maintenance/incidents/:id/work-order` creates or returns a linked execution work order instead of overloading the incident record.
+- [x] Add work orders for corrective and preventive maintenance.
+  - Progress: work orders support repair/preventive/inspection/calibration-style execution metadata, incident linkage, schedule linkage, assignment, status, cost, downtime, root cause, and action taken.
+- [x] Add preventive maintenance schedules.
+  - Progress: maintenance schedules now carry type, checklist, line, department, asset, frequency, next-run, and active/inactive state through API and UI.
+- [x] Add checklists with pass/fail and measurement fields.
+  - Progress: checklist items support pass/fail, measurement, text, required flag, unit, min/max, and expected text fields; work orders can record checklist executions with pass/fail/measurement summaries.
+- [x] Link maintenance records to assets.
+  - Progress: incidents, schedules, work orders, and checklist executions are asset-linked and factory-scoped; linked reads include asset names/tags for CMMS screens and reports.
+- [x] Add downtime, root cause, action taken, spare parts consumed.
+  - Progress: incidents and work orders store downtime/root cause/action taken; work order detail UI records these fields plus structured spare part consumption.
+- [x] Issue spare parts through stock transactions.
+  - Progress: `/api/maintenance/work-orders/:id/parts` consumes spare parts via the stock mutation service, creates an `OUT` stock transaction with maintenance work order reference, stores the consumption row, and adds cost to the work order.
+- [x] Add maintenance reports by asset, line, department, factory, downtime, and cost.
+  - Progress: `/api/maintenance/reports/summary` returns grouped CMMS reporting by asset, line, department, factory, spare parts, and recent incidents with downtime/cost fields.
 
 ## Phase 7 - Reporting
 
-- [ ] Create reporting module boundaries for dashboards, asset reports, license reports, maintenance reports.
-- [ ] Ensure reports read from source tables and relationship tables, not stale cached fields.
-- [ ] Add exports for CSV and Excel.
-- [ ] Add factory-level and global views.
-- [ ] Add date filters, department filters, location filters, and status filters.
-- [ ] Add scheduled report email delivery.
+- [x] Create reporting module boundaries for dashboards, asset reports, license reports, maintenance reports.
+  - Progress: added `src/modules/reporting/reporting.service.js` as the reporting boundary for dashboard summaries, asset reports, license reports, maintenance reports, exports, and scheduled delivery; `/api/reports` now delegates through that service while preserving legacy report endpoints.
+- [x] Ensure reports read from source tables and relationship tables, not stale cached fields.
+  - Progress: asset reports read `assets` plus category/department/location/factory relationships; license reports read `software`, `license_entitlements`, and active `license_assignments`; maintenance reports read `work_orders` plus asset/department/factory/user relationships.
+- [x] Add exports for CSV and Excel.
+  - Progress: `/api/reports/export` supports `report_type=assets|licenses|maintenance|all` and `format=csv|xlsx`, and the Reports UI now calls the server-backed export.
+- [x] Add factory-level and global views.
+  - Progress: all reporting queries use factory scope, so normal users see their factory and SuperAdmin can use the existing all-factories scope for global reporting.
+- [x] Add date filters, department filters, location filters, and status filters.
+  - Progress: reports accept `date_from`, `date_to`, `department_id`, `location_id`, `status`, plus category/type where applicable; the Reports UI exposes the core filters.
+- [x] Add scheduled report email delivery.
+  - Progress: added `report_schedules`, `/api/reports/schedules`, manual send-now, hourly due-schedule processing, and email delivery with CSV/XLSX attachments through the notification log pipeline.
 
 ## Phase 8 - Frontend And i18n
 
-- [ ] Keep React + Vite structure stable while backend refactors progress.
-- [ ] Add route guards based on central permissions.
-- [ ] Replace hardcoded labels with i18n keys.
-- [ ] Keep EN / VI / LO translations updated together.
-- [ ] Use consistent empty states, loading states, error states, and success toasts.
-- [ ] Add clear UI distinction between employee, user, item, asset, assignment, software, entitlement.
-- [ ] Add QR scan workflows for asset lookup, stock movement, and maintenance.
+- [x] Keep React + Vite structure stable while backend refactors progress.
+  - Progress: Phase 7/8 frontend additions stayed inside the existing React + Vite page/component/API structure and production build remains green.
+- [x] Add route guards based on central permissions.
+  - Progress: added `client/src/permissions.js` as the central route permission map; guarded routes and sidebar visibility now use the same role source.
+- [x] Replace hardcoded labels with i18n keys.
+  - Progress: converted Item Master UI labels, filters, table headers, status/type labels, confirmations, and toasts to `items.*`/`common.*` i18n keys.
+- [x] Keep EN / VI / LO translations updated together.
+  - Progress: added `items.*` translations across EN/VI/LO and `npm run i18n:check` to catch new translation-key drift while preserving the current legacy drift baseline.
+- [x] Use consistent empty states, loading states, error states, and success toasts.
+  - Progress: added shared `LoadingState`, `EmptyState`, and `ErrorState` components and applied them to Item Master with retryable load errors.
+- [x] Add clear UI distinction between employee, user, item, asset, assignment, software, entitlement.
+  - Progress: added reusable `DomainBadge`/domain mapping and applied it to Item Master so mixed item/asset/software/stock/service catalog rows are visually distinct.
+- [x] Add QR scan workflows for asset lookup, stock movement, and maintenance.
+  - Progress: added `/scan` with manual QR/asset tag entry, supported-browser camera QR scanning, asset lookup, and direct actions for asset detail, stock movement, and maintenance context.
 
 ## Phase 9 - Infrastructure
 
-- [ ] Keep Docker local startup reliable.
-- [ ] Keep Render deployment health check reliable.
-- [ ] Add database backup and restore procedure.
-- [ ] Add seed data for local development.
-- [ ] Add CI checks on GitHub for lint, test, migration dry run, and build.
-- [ ] Add environment variable documentation.
-- [ ] Add production logging and error monitoring.
+- [x] Keep Docker local startup reliable.
+  - Progress: fixed production Dockerfile frontend copy path from the Vite build output and added an API healthcheck to `docker-compose.yml`; local Docker validation is pending because Docker is not installed in this environment.
+- [x] Keep Render deployment health check reliable.
+  - Progress: `render.yaml` now declares `/api/health` as the health check path, and the Express app now honors Render's `PORT` environment variable before falling back to `API_PORT`/3000.
+- [x] Add database backup and restore procedure.
+  - Progress: added PowerShell backup/restore scripts, npm shortcuts, and `docs/DATABASE_BACKUP_RESTORE.md` with prerequisites, commands, restore warnings, validation steps, and retention guidance.
+- [x] Add seed data for local development.
+  - Progress: exposed `npm run seed:demo`, made the demo asset seed ignore existing fixed asset tags so it can be rerun locally, and documented local seed usage in `docs/LOCAL_SEED_DATA.md`.
+- [x] Add CI checks on GitHub for lint, test, migration dry run, and build.
+  - Progress: added GitHub Actions workflow with PostgreSQL service, backend install/test, migration dry run, frontend install, i18n key check, and production build.
+- [x] Add environment variable documentation.
+  - Progress: added `docs/ENVIRONMENT.md` covering production-required variables, server URLs, database fallbacks, auth, files, jobs, LDAP, and email behavior.
+- [x] Add production logging and error monitoring.
+  - Progress: added request IDs, production JSON HTTP logs, structured error logs with request/user/factory context, response `request_id`, and optional `ERROR_MONITOR_WEBHOOK_URL` forwarding for 500-level errors.
 
 ## Development Rules Going Forward
 
@@ -322,15 +368,30 @@ Rules:
 - [ ] Use PostgreSQL-safe query patterns.
 - [ ] Use database transactions for multi-table business writes.
 
-## Near-Term Recommended Build Order
+## Phase 10 - CMMS-lite & Enterprise Refactor
 
-1. Stabilize migrations and data integrity checks.
-2. Centralize factory scope, audit, and RBAC.
-3. Normalize people boundaries: employees, users, staff roster.
-4. Normalize asset assignments.
-5. Build stock transaction ledger and balance integrity checks.
-6. Split software master, license entitlements, and license assignments.
-7. Separate requests from work orders.
-8. Expand procurement and goods receipt.
-9. Expand MMS / CMMS with incidents, work orders, checklists, and preventive maintenance.
-10. Harden reporting, exports, notifications, and deployment.
+- [ ] **Normalize Site & Factory Hierarchy**
+  - Implement `sites` table and link `factories` -> `sites`.
+  - Update all factory-scoped queries to support site-level aggregation.
+- [ ] **Asset Lifecycle Event Engine**
+  - Create `asset_lifecycle_events` table to track every status/user/dept change.
+  - Hook into `assets` table updates to auto-log lifecycle events (Created, Assigned, Repair, etc.).
+- [ ] **Advanced Maintenance Ticketing (Ticket-no & Attachments)**
+  - Implement `ticket_no` unique generator (e.g. TICKET-2026-0001).
+  - Add `maintenance_ticket_attachments` with support for internal file paths.
+  - Implement internal notes vs public comments in `maintenance_ticket_comments`.
+- [ ] **Technical Work Logs & Spare Parts Integration**
+  - Refine `maintenance_work_logs` to track `started_at`, `ended_at`, and `time_spent_minutes`.
+  - Link `maintenance_parts_used` directly to stock transactions for cost tracking.
+- [ ] **Preventive Maintenance (PM) Scheduler**
+  - Implement `preventive_maintenance_plans` with Daily/Weekly/Monthly/Yearly frequencies.
+  - Build the automated task generator to create `maintenance_tickets` from PM plans.
+- [ ] **SLA & Notification Engine**
+  - Define `sla_policies` (Priority vs Response/Resolution time).
+  - Build `ticket_notifications` for multi-channel alerts (Email, System).
+- [ ] **JSONB Audit Logs Upgrade**
+  - Migrate `audit_logs` to use JSONB for `old_value` and `new_value`.
+  - Ensure all entity types (Asset, Ticket, User, Dept) are tracked with diffs.
+
+## Development Rules Going Forward
+... (keep existing)

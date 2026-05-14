@@ -4,6 +4,7 @@ const { logAudit, parsePagination, generateAssetTag } = require('../utils/helper
 const upload = require('../middleware/upload');
 const { authenticate, authorize } = require('../middleware/auth');
 const { factoryScope } = require('../middleware/factory');
+const { ok, created, notFound, AppError, paginationMeta } = require('../shared/errors');
 
 // Apply authentication to all asset routes
 router.use(authenticate);
@@ -104,15 +105,7 @@ router.get('/', async (req, res, next) => {
     const sortDirection = sort_dir === 'asc' ? 'asc' : 'desc';
     const assets = await query.orderBy(sortColumn, sortDirection).limit(limit).offset(offset);
 
-    res.json({
-      data: assets,
-      pagination: {
-        page,
-        limit,
-        total: parseInt(totalCount),
-        totalPages: Math.ceil(parseInt(totalCount) / limit),
-      },
-    });
+    return ok(res, assets, paginationMeta(totalCount, page, limit));
   } catch (err) { next(err); }
 });
 
@@ -139,7 +132,7 @@ router.get('/:id', async (req, res, next) => {
 
     const asset = await query;
 
-    if (!asset) return res.status(404).json({ error: 'Asset not found' });
+    if (!asset) throw AppError.notFound('Asset not found');
 
     // Get audit history
     const history = await db('audit_logs')
@@ -149,7 +142,7 @@ router.get('/:id', async (req, res, next) => {
       .orderBy('created_at', 'desc')
       .limit(20);
 
-    res.json({ ...asset, history });
+    return ok(res, { ...asset, history });
   } catch (err) { next(err); }
 });
 
@@ -184,7 +177,7 @@ router.post('/', authorize('SuperAdmin', 'Admin', 'SuperUser'), async (req, res,
       };
       const linkedItemId = await findOrCreateCatalogItem(trx, req, assetData);
 
-      const [created] = await trx('assets')
+      const [newRow] = await trx('assets')
         .insert({
           factory_id: req.factoryId,
           item_id: linkedItemId,
@@ -218,15 +211,15 @@ router.post('/', authorize('SuperAdmin', 'Admin', 'SuperUser'), async (req, res,
         userId: req.user?.id,
         action: 'CREATE',
         entityType: 'asset',
-        entityId: created.id,
-        newValues: created,
+        entityId: newRow.id,
+        newValues: newRow,
         db: trx,
       });
 
-      return created;
+      return newRow;
     });
 
-    res.status(201).json(newAsset);
+    return created(res, newAsset);
   } catch (err) { next(err); }
 });
 
@@ -234,7 +227,7 @@ router.post('/', authorize('SuperAdmin', 'Admin', 'SuperUser'), async (req, res,
 router.put('/:id', authorize('SuperAdmin', 'Admin', 'SuperUser'), async (req, res, next) => {
   try {
     const existing = await factoryScope(db('assets'), req).where({ id: req.params.id }).whereNull('deleted_at').first();
-    if (!existing) return res.status(404).json({ error: 'Asset not found' });
+    if (!existing) throw AppError.notFound('Asset not found');
 
     const updates = {};
     const fields = [
@@ -284,7 +277,7 @@ router.put('/:id', authorize('SuperAdmin', 'Admin', 'SuperUser'), async (req, re
       return row;
     });
 
-    res.json(updated);
+    return ok(res, updated);
   } catch (err) { next(err); }
 });
 
@@ -299,11 +292,11 @@ router.post('/:id/offboard', authorize('SuperAdmin', 'Admin'), async (req, res, 
 
     if (!personnel) {
       await trx.rollback();
-      return res.status(404).json({ error: 'Personnel asset not found' });
+      throw AppError.notFound('Personnel asset not found');
     }
     if (personnel.current_status === 'Terminated') {
       await trx.rollback();
-      return res.status(400).json({ error: 'This personnel is already terminated' });
+      throw AppError.badRequest('This personnel is already terminated', 'ALREADY_TERMINATED');
     }
 
     const email = personnel.employee_email;
@@ -316,7 +309,7 @@ router.post('/:id/offboard', authorize('SuperAdmin', 'Admin'), async (req, res, 
         // Prevent self-offboarding
         if (sysUser.id === req.user.id) {
           await trx.rollback();
-          return res.status(400).json({ error: 'Cannot offboard yourself' });
+          throw AppError.badRequest('Cannot offboard yourself', 'SELF_OFFBOARD');
         }
 
         // Recover assets assigned to this user
@@ -374,7 +367,7 @@ router.post('/:id/offboard', authorize('SuperAdmin', 'Admin'), async (req, res, 
       .returning('*');
 
     await trx.commit();
-    res.json({ message: 'Personnel offboarded successfully', assets_recovered: recoveredCount, personnel: updatedPersonnel });
+    return ok(res, { message: 'Personnel offboarded successfully', assets_recovered: recoveredCount, personnel: updatedPersonnel });
   } catch (err) {
     await trx.rollback();
     next(err);
@@ -387,13 +380,11 @@ router.post('/:id/offboard', authorize('SuperAdmin', 'Admin'), async (req, res, 
 router.delete('/:id', authorize('SuperAdmin', 'Admin', 'SuperUser'), async (req, res, next) => {
   try {
     const existing = await factoryScope(db('assets'), req).where({ id: req.params.id }).first();
-    if (!existing) return res.status(404).json({ error: 'Asset not found' });
+    if (!existing) throw AppError.notFound('Asset not found');
 
     // Block deletion of already-decommissioned assets
     if (existing.deleted_at || existing.current_status === 'Decommissioned') {
-      return res.status(403).json({
-        error: 'Decommissioned assets cannot be deleted. They will be auto-purged after 10 years.',
-      });
+      throw AppError.forbidden('Decommissioned assets cannot be deleted. They will be auto-purged after 10 years.', 'ALREADY_DECOMMISSIONED');
     }
 
     // ── STEP 2: Wait Scrap → Decommissioned (full soft-delete) ───────────────
@@ -419,7 +410,7 @@ router.delete('/:id', authorize('SuperAdmin', 'Admin', 'SuperUser'), async (req,
         });
       });
 
-      return res.json({
+      return ok(res, {
         message: 'Asset decommissioned permanently',
         step: 'decommissioned',
         id: req.params.id,
@@ -449,7 +440,7 @@ router.delete('/:id', authorize('SuperAdmin', 'Admin', 'SuperUser'), async (req,
       });
     });
 
-    res.json({
+    return ok(res, {
       message: 'Asset moved to Wait Scrap. Confirm again to permanently decommission.',
       step: 'wait_scrap',
       id: req.params.id,
@@ -462,11 +453,11 @@ router.delete('/:id', authorize('SuperAdmin', 'Admin', 'SuperUser'), async (req,
 // POST /api/assets/:id/image — Upload asset image
 router.post('/:id/image', authorize('SuperAdmin', 'Admin', 'SuperUser'), upload.single('image'), async (req, res, next) => {
   try {
-    if (!req.file) return res.status(400).json({ error: 'No image uploaded' });
+    if (!req.file) throw AppError.badRequest('No image uploaded', 'NO_IMAGE');
 
     const imageUrl = `/uploads/${req.file.filename}`;
     const old = await factoryScope(db('assets'), req).where({ id: req.params.id }).first();
-    if (!old) return res.status(404).json({ error: 'Asset not found' });
+    if (!old) throw AppError.notFound('Asset not found');
 
     await db.transaction(async (trx) => {
       await factoryScope(trx('assets'), req).where({ id: req.params.id }).update({ image_url: imageUrl });
@@ -481,7 +472,7 @@ router.post('/:id/image', authorize('SuperAdmin', 'Admin', 'SuperUser'), upload.
       });
     });
 
-    res.json({ image_url: imageUrl });
+    return ok(res, { image_url: imageUrl });
   } catch (err) { next(err); }
 });
 
@@ -555,12 +546,10 @@ router.get('/:id/history', async (req, res, next) => {
       return events;
     });
 
-    res.json({
-      data: [...parsedLogs, ...assignmentEvents]
-        .filter(entry => entry.created_at)
-        .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
-        .slice(0, 100),
-    });
+    return ok(res, [...parsedLogs, ...assignmentEvents]
+      .filter(entry => entry.created_at)
+      .sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+      .slice(0, 100));
   } catch (err) { next(err); }
 });
 

@@ -255,10 +255,48 @@ Do not:
 
 Recommended order:
 
-1. Continue repository extraction for remaining onboarding/offboarding table writes.
+1. ~~Continue repository extraction for remaining onboarding/offboarding table writes.~~ (In progress)
 2. Add dedicated test database integration coverage for onboarding rollback.
-3. Standardize onboarding API responses.
-4. Add shared audit service.
-5. Add shared constants for asset/user/request/license statuses.
+3. ~~Standardize onboarding API responses.~~ → **Done (session 11): standardized 6 core routes**
+4. ~~Add shared audit service.~~ → **Done: `core/audit/index.js` is canonical, `services/audit.service.js` delegates to it**
+5. ~~Add shared constants for asset/user/request/license statuses.~~ → **Done: `shared/constants/index.js`**
 6. Add manager linking fields and validation.
 7. Begin license domain split: `software_master`, `license_pools`, `license_assignments`.
+
+### 10. API Response Standardization — Session 11 (14/05/2026)
+
+Files updated:
+
+- `src/shared/errors/index.js` — `ok()` now attaches pagination as `pagination` key (not `meta`); `paginationMeta()` uses `totalPages` (not `pages`) to match frontend contract
+- `src/routes/assets.routes.js` — standardized with `ok()`, `created()`, `AppError`
+- `src/routes/users.routes.js` — standardized
+- `src/routes/auth.routes.js` — standardized
+- `src/routes/items.routes.js` — standardized, fixed shadowed `created` variable
+- `src/routes/profile.routes.js` — standardized
+- `src/routes/categories.routes.js` — standardized
+
+Response contract (all standardized routes):
+
+```json
+{ "success": true, "data": <payload> }
+{ "success": true, "data": [...], "pagination": { "page", "limit", "total", "totalPages" } }
+{ "success": false, "error": "message", "code": "MACHINE_CODE" }
+```
+
+Frontend compatibility verified:
+- `res.data` — ✅ unchanged
+- `res.pagination` — ✅ matches (was `res.pagination` before, stays `res.pagination`)
+- `pagination.totalPages` — ✅ matches (was `totalPages` before, stays `totalPages`)
+
+Routes still using old format (not yet standardized):
+- `dashboard.routes.js`
+- `audit.routes.js`
+- `reports.routes.js`
+- `licenses.routes.js`
+- `stock.routes.js`
+- `maintenance.routes.js`
+- `requests.routes.js`
+- `employees.routes.js`
+- `staff.routes.js`
+- `departments.routes.js`
+- `locations.routes.js`

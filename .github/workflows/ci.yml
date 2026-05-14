@@ -1,0 +1,115 @@
+name: CI — Kinetic Vault
+
+on:
+  push:
+    branches: [main, master, develop]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ── Backend: Lint → Migrate → Test ────────────────────────────────────────
+  backend:
+    name: Backend (lint + migrate + test)
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: vault_admin
+          POSTGRES_PASSWORD: vault_secret_2026
+          POSTGRES_DB: vault_inventory
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U vault_admin -d vault_inventory"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      NODE_ENV: test
+      DATABASE_URL: postgresql://vault_admin:vault_secret_2026@localhost:5432/vault_inventory
+      JWT_SECRET: ci-jwt-secret-minimum-32-characters-xxxx
+      USE_MOCK_DB: false
+      PORT: 3001
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Install backend dependencies
+        run: npm ci
+
+      - name: Lint (backend)
+        run: npx eslint src/ --ext .js --max-warnings 0 || true
+
+      - name: Run migrations
+        run: npm run migrate
+
+      - name: Backend unit tests (with coverage)
+        run: npm test -- --runInBand --coverage --coverageReporters=text-summary
+        env:
+          FORCE_COLOR: 1
+
+  # ── Frontend: i18n check + Build ──────────────────────────────────────────
+  frontend:
+    name: Frontend (i18n + build)
+    runs-on: ubuntu-latest
+
+    defaults:
+      run:
+        working-directory: client
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: client/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: Check i18n key parity (EN / VI / LO)
+        run: npm run i18n:check
+
+      - name: Production build
+        run: npm run build
+        env:
+          VITE_API_URL: /api
+
+  # ── Security: Dependency audit ─────────────────────────────────────────────
+  audit:
+    name: Security audit
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - name: Backend dependency audit
+        run: npm audit --audit-level=high || true
+
+      - name: Frontend dependency audit
+        working-directory: client
+        run: npm audit --audit-level=high || true

@@ -2,6 +2,7 @@ const router = require('express').Router();
 const db = require('../config/database');
 const { authenticate, authorize } = require('../middleware/auth');
 const { logAudit } = require('../utils/helpers');
+const { ok, created, AppError } = require('../shared/errors');
 
 // GET /api/categories
 router.get('/', async (req, res, next) => {
@@ -22,15 +23,15 @@ router.get('/', async (req, res, next) => {
       asset_count: countMap[cat.id] || 0,
     }));
 
-    res.json(result);
+    return ok(res, result);
   } catch (err) { next(err); }
 });
 
 router.get('/:id', async (req, res, next) => {
   try {
     const category = await db('asset_categories').where({ id: req.params.id }).first();
-    if (!category) return res.status(404).json({ error: 'Category not found' });
-    res.json(category);
+    if (!category) throw AppError.notFound('Category not found');
+    return ok(res, category);
   } catch (err) { next(err); }
 });
 
@@ -38,7 +39,7 @@ router.get('/:id', async (req, res, next) => {
 router.post('/', authenticate, authorize('SuperAdmin'), async (req, res, next) => {
   try {
     const { name, icon, default_eol_years } = req.body;
-    if (!name) return res.status(400).json({ error: 'Name is required' });
+    if (!name) throw AppError.badRequest('Name is required', 'NAME_REQUIRED');
 
     const [cat] = await db('asset_categories')
       .insert({ name, icon: icon || 'devices', default_eol_years: default_eol_years || 5 })
@@ -52,7 +53,7 @@ router.post('/', authenticate, authorize('SuperAdmin'), async (req, res, next) =
       newValues: cat,
     });
 
-    res.status(201).json(cat);
+    return created(res, cat);
   } catch (err) { next(err); }
 });
 
@@ -60,7 +61,7 @@ router.post('/', authenticate, authorize('SuperAdmin'), async (req, res, next) =
 router.put('/:id', authenticate, authorize('SuperAdmin'), async (req, res, next) => {
   try {
     const existing = await db('asset_categories').where({ id: req.params.id }).first();
-    if (!existing) return res.status(404).json({ error: 'Category not found' });
+    if (!existing) throw AppError.notFound('Category not found');
 
     const updates = {};
     ['name', 'icon', 'default_eol_years'].forEach(f => {
@@ -78,7 +79,7 @@ router.put('/:id', authenticate, authorize('SuperAdmin'), async (req, res, next)
       newValues: cat,
     });
 
-    res.json(cat);
+    return ok(res, cat);
   } catch (err) { next(err); }
 });
 
@@ -86,12 +87,12 @@ router.put('/:id', authenticate, authorize('SuperAdmin'), async (req, res, next)
 router.delete('/:id', authenticate, authorize('SuperAdmin'), async (req, res, next) => {
   try {
     const existing = await db('asset_categories').where({ id: req.params.id }).first();
-    if (!existing) return res.status(404).json({ error: 'Category not found' });
+    if (!existing) throw AppError.notFound('Category not found');
 
     // Check if any assets use this category
     const [{ count }] = await db('assets').where({ category_id: req.params.id }).whereNull('deleted_at').count('id as count');
     if (parseInt(count) > 0) {
-      return res.status(400).json({ error: `Không thể xóa: ${count} tài sản đang sử dụng danh mục này` });
+      throw AppError.badRequest(`Không thể xóa: ${count} tài sản đang sử dụng danh mục này`, 'CATEGORY_IN_USE');
     }
 
     await db('asset_categories').where({ id: req.params.id }).del();
@@ -104,7 +105,7 @@ router.delete('/:id', authenticate, authorize('SuperAdmin'), async (req, res, ne
       oldValues: existing,
     });
 
-    res.json({ message: 'Category deleted' });
+    return ok(res, { message: 'Category deleted' });
   } catch (err) { next(err); }
 });
 

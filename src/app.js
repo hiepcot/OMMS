@@ -6,16 +6,18 @@ const helmet = require('helmet');
 const morgan = require('morgan');
 const path = require('path');
 const errorHandler = require('./middleware/errorHandler');
+const { productionLogger, requestContext } = require('./middleware/requestLogger');
 
 const app = express();
-const PORT = process.env.API_PORT || 3000;
+const PORT = process.env.PORT || process.env.API_PORT || 3000;
 
 // ─── Security & Parsing ────────────────────────────
 app.use(helmet({ contentSecurityPolicy: false }));
 app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true }));
-app.use(morgan('dev'));
+app.use(requestContext);
+app.use(process.env.NODE_ENV === 'production' ? productionLogger() : morgan('dev'));
 
 // ─── Static Files ───────────────────────────────────
 app.use(express.static(path.join(__dirname, '../public')));
@@ -114,6 +116,7 @@ app.get('/api/health', async (req, res) => {
       app.use('/api/staff', require('./routes/staff.routes'));
       app.use('/api/budget', require('./routes/budget.routes'));
       app.use('/api/maintenance', require('./routes/maintenance.routes'));
+      app.use('/api/procurement', require('./routes/procurement.routes'));
 
       // Debug endpoint for inspection
       app.get('/api/debug/inspect', async (req, res) => {
@@ -133,10 +136,16 @@ app.get('/api/health', async (req, res) => {
       initCronJobs();
       const { initStockIntegrityCron } = require('./jobs/stock-integrity-cron');
       initStockIntegrityCron();
+      const { initReportSchedulesCron } = require('./jobs/report-schedules-cron');
+      initReportSchedulesCron();
     } else {
       app.use('/api', require('./routes/mock.routes'));
     }
   }
+
+  app.use('/api', (req, res) => {
+    res.status(404).json({ success: false, error: 'API route not found', path: req.originalUrl });
+  });
 
   // ─── SPA Fallback ───────────────────────────────────
   app.get('*', (req, res) => {

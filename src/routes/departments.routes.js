@@ -3,6 +3,7 @@ const db = require('../config/database');
 const { authenticate, authorize } = require('../middleware/auth');
 const { factoryScope } = require('../middleware/factory');
 const { logAudit } = require('../utils/helpers');
+const { ok, created, AppError } = require('../shared/errors');
 
 // Require auth for all routes
 router.use(authenticate);
@@ -21,7 +22,7 @@ router.get('/', async (req, res, next) => {
       .leftJoin('users as mgr', 'departments.manager_id',  'mgr.id')
       .leftJoin('users as su',  'departments.superuser_id', 'su.id')
       .orderBy('departments.name');
-    res.json(departments);
+    return ok(res, departments);
   } catch (err) { next(err); }
 });
 
@@ -33,7 +34,7 @@ router.get('/users', async (req, res, next) => {
       .whereNull('deleted_at')
       .whereIn('role', ['SuperAdmin', 'Admin', 'SuperUser'])
       .orderBy('name');
-    res.json(users);
+    return ok(res, users);
   } catch (err) { next(err); }
 });
 
@@ -41,7 +42,7 @@ router.get('/users', async (req, res, next) => {
 router.post('/', authorize('SuperAdmin', 'Admin'), async (req, res, next) => {
   try {
     const { name, manager_id } = req.body;
-    if (!name) return res.status(400).json({ error: 'Name is required' });
+    if (!name) throw AppError.badRequest('Name is required', 'NAME_REQUIRED');
     const targetFactoryId = req.body.factory_id || req.factoryId;
     const [dept] = await db('departments').insert({ name, manager_id, factory_id: targetFactoryId }).returning('*');
 
@@ -54,7 +55,7 @@ router.post('/', authorize('SuperAdmin', 'Admin'), async (req, res, next) => {
       newValues: dept,
     });
 
-    res.status(201).json(dept);
+    return created(res, dept);
   } catch (err) { next(err); }
 });
 
@@ -62,7 +63,7 @@ router.post('/', authorize('SuperAdmin', 'Admin'), async (req, res, next) => {
 router.put('/:id', authorize('SuperAdmin', 'Admin'), async (req, res, next) => {
   try {
     const existing = await factoryScope(db('departments'), req).where({ id: req.params.id }).first();
-    if (!existing) return res.status(404).json({ error: 'Department not found' });
+    if (!existing) throw AppError.notFound('Department not found');
 
     const updates = {};
     ['name', 'manager_id', 'factory_id'].forEach(f => {
@@ -80,7 +81,7 @@ router.put('/:id', authorize('SuperAdmin', 'Admin'), async (req, res, next) => {
       newValues: dept,
     });
 
-    res.json(dept);
+    return ok(res, dept);
   } catch (err) { next(err); }
 });
 
@@ -89,14 +90,14 @@ router.put('/:id/approver', authorize('SuperAdmin', 'Admin'), async (req, res, n
   try {
     const { user_id } = req.body; // null = clear approver
     const existing = await factoryScope(db('departments'), req).where({ id: req.params.id }).first();
-    if (!existing) return res.status(404).json({ error: 'Department not found' });
+    if (!existing) throw AppError.notFound('Department not found');
 
     let superuser_name = null;
     let superuser_email = null;
 
     if (user_id) {
       const u = await factoryScope(db('users'), req, 'users').where({ id: user_id }).first();
-      if (!u) return res.status(404).json({ error: 'User not found' });
+      if (!u) throw AppError.notFound('User not found');
       superuser_name  = u.name;
       superuser_email = u.email;
     }
@@ -116,7 +117,7 @@ router.put('/:id/approver', authorize('SuperAdmin', 'Admin'), async (req, res, n
       newValues: dept,
     });
 
-    res.json({ ...dept, superuser_name, superuser_email });
+    return ok(res, { ...dept, superuser_name, superuser_email });
   } catch (err) { next(err); }
 });
 
@@ -124,11 +125,11 @@ router.put('/:id/approver', authorize('SuperAdmin', 'Admin'), async (req, res, n
 router.delete('/:id', authorize('SuperAdmin', 'Admin'), async (req, res, next) => {
   try {
     const existing = await factoryScope(db('departments'), req).where({ id: req.params.id }).first();
-    if (!existing) return res.status(404).json({ error: 'Department not found' });
+    if (!existing) throw AppError.notFound('Department not found');
 
     const [{ count }] = await factoryScope(db('assets'), req).where({ department_id: req.params.id }).whereNull('deleted_at').count('id as count');
     if (parseInt(count) > 0) {
-      return res.status(400).json({ error: `Cannot delete: ${count} assets belong to this department` });
+      throw AppError.badRequest(`Cannot delete: ${count} assets belong to this department`, 'DEPT_IN_USE');
     }
     await factoryScope(db('departments'), req).where({ id: req.params.id }).del();
 
@@ -141,7 +142,7 @@ router.delete('/:id', authorize('SuperAdmin', 'Admin'), async (req, res, next) =
       oldValues: existing,
     });
 
-    res.json({ message: 'Department deleted' });
+    return ok(res, { message: 'Department deleted' });
   } catch (err) { next(err); }
 });
 

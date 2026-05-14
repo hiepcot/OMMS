@@ -70,7 +70,7 @@ function ExportBtn({ label, onCSV, onJSON, disabled }) {
             <button className="dropdown-item" onClick={() => { onJSON(); setOpen(false) }}
               style={{ width: '100%', textAlign: 'left', padding: '10px 14px', background: 'none', border: 'none', cursor: 'pointer', fontSize: '0.85rem', display: 'flex', alignItems: 'center', gap: 8, color: 'var(--on-surface)', borderTop: '1px solid var(--border)' }}>
               <span className="material-symbols-outlined" style={{ fontSize: 16, color: '#fbbf24' }}>data_object</span>
-              Export JSON
+              Export Excel
             </button>
           </div>
         </>
@@ -118,18 +118,39 @@ export default function Reports() {
   const [loading, setLoading] = useState(true)
   const [exporting, setExporting] = useState(false)
   const [data, setData] = useState({ byDept: [], byStatus: [], byCategory: [], eolForecast: [], costSummary: [] })
+  const [filters, setFilters] = useState({ date_from:'', date_to:'', department_id:'', location_id:'', status:'' })
+  const [departments, setDepartments] = useState([])
+  const [locations, setLocations] = useState([])
+  const [schedules, setSchedules] = useState([])
+  const [scheduleForm, setScheduleForm] = useState({ name:'', report_type:'all', format:'csv', frequency:'weekly', recipients:'' })
 
-  useEffect(() => { loadAll() }, [])
+  useEffect(() => { loadRefData(); loadSchedules() }, [])
+  useEffect(() => { loadAll() }, [filters])
+
+  async function loadRefData() {
+    try {
+      const [dept, loc] = await Promise.all([api.getDepartments(), api.getLocations()])
+      setDepartments(Array.isArray(dept) ? dept : (dept.data || []))
+      setLocations(Array.isArray(loc) ? loc : (loc.data || []))
+    } catch {}
+  }
+
+  async function loadSchedules() {
+    try {
+      const res = await api.getReportSchedules()
+      setSchedules(res.data || [])
+    } catch {}
+  }
 
   async function loadAll() {
     setLoading(true)
     try {
       const [dept, status, cat, eol, cost] = await Promise.all([
-        api.getReportByDepartment().catch(() => ({ data: [] })),
-        api.getReportByStatus().catch(() => ({ data: [] })),
-        api.getReportByCategory().catch(() => ({ data: [] })),
-        api.getEolForecast().catch(() => ({ data: [] })),
-        api.getCostSummary().catch(() => ({ data: [] })),
+        api.getReportByDepartment(filters).catch(() => ({ data: [] })),
+        api.getReportByStatus(filters).catch(() => ({ data: [] })),
+        api.getReportByCategory(filters).catch(() => ({ data: [] })),
+        api.getEolForecast(filters).catch(() => ({ data: [] })),
+        api.getCostSummary(filters).catch(() => ({ data: [] })),
       ])
       setData({
         byDept: dept.data || [], byStatus: status.data || [],
@@ -170,6 +191,40 @@ export default function Reports() {
       showToast('✅ Đã export toàn bộ báo cáo (CSV)', 'success')
     } catch (err) { showToast('❌ ' + err.message, 'error') }
     finally { setExporting(false) }
+  }
+
+  async function exportServer(reportType = 'all', format = 'csv') {
+    setExporting(true)
+    try {
+      await api.exportReports({ ...filters, report_type: reportType, format })
+      showToast(t.common?.exportSuccess?.replace('{format}', format.toUpperCase()) || 'Exported', 'success')
+    } catch (err) { showToast(err.message, 'error') }
+    finally { setExporting(false) }
+  }
+
+  async function createSchedule(e) {
+    e.preventDefault()
+    try {
+      await api.createReportSchedule({ ...scheduleForm, filters })
+      setScheduleForm({ name:'', report_type:'all', format:'csv', frequency:'weekly', recipients:'' })
+      await loadSchedules()
+      showToast(t.common?.success || 'Action successful', 'success')
+    } catch(err) { showToast(err.message, 'error') }
+  }
+
+  async function toggleSchedule(schedule) {
+    try {
+      await api.updateReportSchedule(schedule.id, { is_active: !schedule.is_active })
+      await loadSchedules()
+    } catch(err) { showToast(err.message, 'error') }
+  }
+
+  async function sendScheduleNow(id) {
+    try {
+      await api.sendReportScheduleNow(id)
+      await loadSchedules()
+      showToast('Report sent', 'success')
+    } catch(err) { showToast(err.message, 'error') }
   }
 
   // Per-section exports
@@ -217,10 +272,48 @@ export default function Reports() {
             <ExportBtn
               label="Export All"
               disabled={exporting || loading}
-              onCSV={() => exportAll('csv')}
-              onJSON={() => exportAll('json')}
+              onCSV={() => exportServer('all', 'csv')}
+              onJSON={() => exportServer('all', 'xlsx')}
             />
           </div>
+        </div>
+      </div>
+
+      <div className="card" style={{ marginBottom: 20 }}>
+        <div style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(150px, 1fr))', gap:12, alignItems:'end' }}>
+          <div className="form-group" style={{ marginBottom:0 }}>
+            <label className="form-label">{t('reports.filterFrom')}</label>
+            <input type="date" className="form-input" value={filters.date_from} onChange={e => setFilters({...filters, date_from:e.target.value})} />
+          </div>
+          <div className="form-group" style={{ marginBottom:0 }}>
+            <label className="form-label">{t('reports.filterTo')}</label>
+            <input type="date" className="form-input" value={filters.date_to} onChange={e => setFilters({...filters, date_to:e.target.value})} />
+          </div>
+          <div className="form-group" style={{ marginBottom:0 }}>
+            <label className="form-label">{t.reports.dept}</label>
+            <select className="form-select" value={filters.department_id} onChange={e => setFilters({...filters, department_id:e.target.value})}>
+              <option value="">{t('reports.filterAll')}</option>
+              {departments.map(d => <option key={d.id} value={d.id}>{d.name}</option>)}
+            </select>
+          </div>
+          <div className="form-group" style={{ marginBottom:0 }}>
+            <label className="form-label">{t('reports.filterLocation')}</label>
+            <select className="form-select" value={filters.location_id} onChange={e => setFilters({...filters, location_id:e.target.value})}>
+              <option value="">{t('reports.filterAll')}</option>
+              {locations.map(l => <option key={l.id} value={l.id}>{l.name}</option>)}
+            </select>
+          </div>
+          <div className="form-group" style={{ marginBottom:0 }}>
+            <label className="form-label">{t('reports.filterStatus')}</label>
+            <select className="form-select" value={filters.status} onChange={e => setFilters({...filters, status:e.target.value})}>
+              <option value="">{t('reports.filterAll')}</option>
+              {Object.keys(STATUS_COLORS).map(s => <option key={s} value={s}>{t.status?.[s] || s}</option>)}
+            </select>
+          </div>
+          <button className="btn btn-secondary btn-sm" onClick={() => setFilters({ date_from:'', date_to:'', department_id:'', location_id:'', status:'' })}>
+            <span className="material-symbols-outlined icon-sm">filter_alt_off</span>
+            {t.common.clear}
+          </button>
         </div>
       </div>
 
@@ -230,6 +323,74 @@ export default function Reports() {
         <SummaryCard icon="check_circle"  label={t.reports.activeAssets} value={activeAssets.toLocaleString()}            sub={`${totalAssets ? Math.round(activeAssets / totalAssets * 100) : 0}% ${t.reports.ofTotal}`} color="#4CAF50" />
         <SummaryCard icon="payments"      label={t.reports.totalValue}   value={`$${(totalValue / 1000).toFixed(0)}K`}   sub={t.reports.initialCost}   color="#FF9800" />
         <SummaryCard icon="warning"       label={t.reports.eolNext3}     value={eolNext3}                                 sub={t.reports.needsAttention} color={eolNext3 > 0 ? '#F44336' : '#4CAF50'} />
+      </div>
+
+      <div className="report-card" style={{ marginBottom: 20 }}>
+        <div className="report-card-header">
+          <div style={{ display:'flex', alignItems:'center', gap:8 }}>
+            <span className="material-symbols-outlined" style={{ color:'var(--primary)' }}>schedule_send</span>
+            <h3>{t('reports.schedDelivery')}</h3>
+          </div>
+        </div>
+        <form onSubmit={createSchedule} style={{ display:'grid', gridTemplateColumns:'repeat(auto-fit, minmax(150px, 1fr))', gap:10, alignItems:'end', marginBottom:14 }}>
+          <div className="form-group" style={{ marginBottom:0 }}>
+            <label className="form-label">{t('reports.schedName')}</label>
+            <input className="form-input" required value={scheduleForm.name} onChange={e => setScheduleForm({...scheduleForm, name:e.target.value})} />
+          </div>
+          <div className="form-group" style={{ marginBottom:0 }}>
+            <label className="form-label">{t('reports.schedReport')}</label>
+            <select className="form-select" value={scheduleForm.report_type} onChange={e => setScheduleForm({...scheduleForm, report_type:e.target.value})}>
+              <option value="all">{t('reports.filterAll')}</option>
+              <option value="assets">{t('nav.assets')}</option>
+              <option value="licenses">{t('nav.licenses')}</option>
+              <option value="maintenance">{t('nav.maintenance')}</option>
+            </select>
+          </div>
+          <div className="form-group" style={{ marginBottom:0 }}>
+            <label className="form-label">{t('reports.schedFormat')}</label>
+            <select className="form-select" value={scheduleForm.format} onChange={e => setScheduleForm({...scheduleForm, format:e.target.value})}>
+              <option value="csv">CSV</option>
+              <option value="xlsx">Excel</option>
+            </select>
+          </div>
+          <div className="form-group" style={{ marginBottom:0 }}>
+            <label className="form-label">{t('reports.schedFrequency')}</label>
+            <select className="form-select" value={scheduleForm.frequency} onChange={e => setScheduleForm({...scheduleForm, frequency:e.target.value})}>
+              <option value="daily">{t('reports.schedDaily')}</option>
+              <option value="weekly">{t('reports.schedWeekly')}</option>
+              <option value="monthly">{t('reports.schedMonthly')}</option>
+            </select>
+          </div>
+          <div className="form-group" style={{ marginBottom:0 }}>
+            <label className="form-label">{t('reports.schedRecipients')}</label>
+            <input className="form-input" required placeholder="it@example.com, manager@example.com" value={scheduleForm.recipients} onChange={e => setScheduleForm({...scheduleForm, recipients:e.target.value})} />
+          </div>
+          <button className="btn btn-primary btn-sm" type="submit">
+            <span className="material-symbols-outlined icon-sm">add</span>
+            {t('common.create')}
+          </button>
+        </form>
+        {schedules.length > 0 && (
+          <div style={{ display:'grid', gap:8 }}>
+            {schedules.map(schedule => (
+              <div key={schedule.id} style={{ display:'grid', gridTemplateColumns:'minmax(160px,1fr) 120px 120px 110px 150px auto', gap:10, alignItems:'center', padding:'8px 0', borderTop:'1px solid var(--border)' }}>
+                <strong>{schedule.name}</strong>
+                <span>{schedule.report_type}</span>
+                <span>{schedule.frequency}</span>
+                <span>{schedule.format?.toUpperCase()}</span>
+                <span style={{ color:'var(--text-muted)', fontSize:'0.8rem' }}>{schedule.next_run_at ? new Date(schedule.next_run_at).toLocaleString() : '-'}</span>
+                <div style={{ display:'flex', gap:6, justifyContent:'flex-end' }}>
+                  <button className="btn btn-ghost btn-sm" onClick={() => sendScheduleNow(schedule.id)} title="Send now">
+                    <span className="material-symbols-outlined icon-sm">send</span>
+                  </button>
+                  <button className="btn btn-ghost btn-sm" onClick={() => toggleSchedule(schedule)} title={schedule.is_active ? 'Pause' : 'Activate'}>
+                    <span className="material-symbols-outlined icon-sm">{schedule.is_active ? 'pause' : 'play_arrow'}</span>
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       {/* Charts Row 1 */}

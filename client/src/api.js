@@ -21,6 +21,10 @@ async function request(endpoint, options = {}) {
   return res.json();
 }
 
+function unwrapData(response) {
+  return response?.success && response.data !== undefined ? response.data : response;
+}
+
 export const api = {
   // ─── Auth ───────────────────────────────────────────────
   login: (email, password) =>
@@ -67,9 +71,9 @@ export const api = {
   getAssetHistory: (id) => request(`/assets/${id}/history`),
 
   // ─── Reference Data ────────────────────────────────────
-  getCategories: () => request('/categories'),
-  getDepartments: () => request('/departments'),
-  getLocations: () => request('/locations'),
+  getCategories: () => request('/categories').then(unwrapData),
+  getDepartments: () => request('/departments').then(unwrapData),
+  getLocations: () => request('/locations').then(unwrapData),
   getFactories: () => request('/factories'),
 
   // Item Master
@@ -143,6 +147,11 @@ export const api = {
       method: 'PUT',
       body: JSON.stringify(data),
     }),
+  transferEmployee: (id, data) =>
+    request(`/employees/${id}/transfer`, {
+      method: 'POST',
+      body: JSON.stringify(data),
+    }),
   deleteEmployee: (id, data = {}) =>
     request(`/employees/${id}`, {
       method: 'DELETE',
@@ -185,6 +194,8 @@ export const api = {
     request('/requests', { method: 'POST', body: JSON.stringify(data) }),
   updateRequest: (id, data) =>
     request(`/requests/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  createRequestWorkOrder: (id, data = {}) =>
+    request(`/requests/${id}/work-order`, { method: 'POST', body: JSON.stringify(data) }),
   // Workflow actions
   approveRequest:     (id, note)   => request(`/requests/${id}/approve`,  { method: 'POST', body: JSON.stringify({ note }) }),
   rejectRequest:      (id, reason) => request(`/requests/${id}/reject`,   { method: 'POST', body: JSON.stringify({ reason }) }),
@@ -344,11 +355,55 @@ export const api = {
   },
 
   // ─── Reports ────────────────────────────────────────────
-  getReportByDepartment: () => request('/reports/by-department'),
-  getReportByStatus:     () => request('/reports/by-status'),
-  getReportByCategory:   () => request('/reports/by-category'),
-  getEolForecast:        () => request('/reports/eol-forecast'),
-  getCostSummary:        () => request('/reports/cost-summary'),
+  getReportByDepartment: (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return request(`/reports/by-department${q ? '?' + q : ''}`);
+  },
+  getReportByStatus:     (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return request(`/reports/by-status${q ? '?' + q : ''}`);
+  },
+  getReportByCategory:   (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return request(`/reports/by-category${q ? '?' + q : ''}`);
+  },
+  getEolForecast:        (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return request(`/reports/eol-forecast${q ? '?' + q : ''}`);
+  },
+  getCostSummary:        (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return request(`/reports/cost-summary${q ? '?' + q : ''}`);
+  },
+  getReportSummary:      (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return request(`/reports/summary${q ? '?' + q : ''}`);
+  },
+  getReportSchedules:    () => request('/reports/schedules'),
+  createReportSchedule:  (data) => request('/reports/schedules', { method: 'POST', body: JSON.stringify(data) }),
+  updateReportSchedule:  (id, data) => request(`/reports/schedules/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  sendReportScheduleNow: (id) => request(`/reports/schedules/${id}/send-now`, { method: 'POST' }),
+  exportReports: async (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    const token = localStorage.getItem('vault_token');
+    const factoryId = localStorage.getItem('vault_factory_id');
+    const headers = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    if (factoryId && factoryId !== 'null' && factoryId !== 'undefined') headers['X-Factory-Id'] = factoryId;
+    const res = await fetch(`/api/reports/export${q ? '?' + q : ''}`, { headers });
+    if (!res.ok) throw new Error('Export failed');
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    const cd = res.headers.get('Content-Disposition') || '';
+    const match = cd.match(/filename="(.+?)"/);
+    a.download = match ? match[1] : `report.${params.format === 'xlsx' ? 'xlsx' : 'csv'}`;
+    a.href = url;
+    document.body.appendChild(a);
+    a.click();
+    URL.revokeObjectURL(url);
+    document.body.removeChild(a);
+  },
 
   // ─── System / Automation (Phase 3) ──────────────────────
   triggerEolScan: () =>
@@ -378,6 +433,16 @@ export const api = {
   },
   getLicenseSummary: () => request('/licenses/summary'),
   getLicenseSoftwareSummary: () => request('/licenses/software-summary'),
+  getSoftwareCatalog: (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return request(`/licenses/software${q ? '?' + q : ''}`);
+  },
+  createSoftwareCatalog: (data) =>
+    request('/licenses/software', { method: 'POST', body: JSON.stringify(data) }),
+  getLicenseEntitlements: () => request('/licenses/entitlements'),
+  createLicenseEntitlement: (data) =>
+    request('/licenses/entitlements', { method: 'POST', body: JSON.stringify(data) }),
+  getLicenseCompliance: () => request('/licenses/compliance'),
   repairLicenseData: () => request('/licenses/sync-repair', { method: 'POST' }),
 
   // ─── Stock / Warehouse (Phase A) ──────────────────────────
@@ -404,6 +469,30 @@ export const api = {
     request('/stock/recalculate-balances', { method: 'POST' }),
   reverseStockTransaction: (id, reason) =>
     request(`/stock/transactions/${id}/reverse`, { method: 'POST', body: JSON.stringify({ reason }) }),
+
+  // Procurement (Phase 5)
+  getProcurementVendors: (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return request(`/procurement/vendors${q ? '?' + q : ''}`);
+  },
+  createProcurementVendor: (data) =>
+    request('/procurement/vendors', { method: 'POST', body: JSON.stringify(data) }),
+  getCostCenters: () => request('/procurement/cost-centers'),
+  createCostCenter: (data) =>
+    request('/procurement/cost-centers', { method: 'POST', body: JSON.stringify(data) }),
+  getPurchaseRequests: (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return request(`/procurement/purchase-requests${q ? '?' + q : ''}`);
+  },
+  createPurchaseRequest: (data) =>
+    request('/procurement/purchase-requests', { method: 'POST', body: JSON.stringify(data) }),
+  approvePurchaseRequest: (id, data = {}) =>
+    request(`/procurement/purchase-requests/${id}/approve`, { method: 'POST', body: JSON.stringify(data) }),
+  getPurchaseOrders: () => request('/procurement/purchase-orders'),
+  createPurchaseOrder: (data) =>
+    request('/procurement/purchase-orders', { method: 'POST', body: JSON.stringify(data) }),
+  receivePurchaseOrder: (id, data) =>
+    request(`/procurement/purchase-orders/${id}/receipts`, { method: 'POST', body: JSON.stringify(data) }),
 
   // ─── LDAP / Active Directory ─────────────────────────────────────
   getLdapConfig:  ()       => request('/ldap/config'),
@@ -476,10 +565,18 @@ export const api = {
 
   // ─── Maintenance & Repair (CMMS) ────────────────────────────────────
   getMaintenanceStats:    ()       => request('/maintenance/stats'),
+  getMaintenanceReportSummary: (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return request(`/maintenance/reports/summary${q ? '?' + q : ''}`);
+  },
   getWorkOrders:          (q = '') => request(`/maintenance/work-orders${q}`),
   createWorkOrder:        (data)   => request('/maintenance/work-orders', { method: 'POST', body: JSON.stringify(data) }),
   updateWorkOrder:        (id, d)  => request(`/maintenance/work-orders/${id}`, { method: 'PUT', body: JSON.stringify(d) }),
   deleteWorkOrder:        (id)     => request(`/maintenance/work-orders/${id}`, { method: 'DELETE' }),
+  getWorkOrderParts:      (id)     => request(`/maintenance/work-orders/${id}/parts`),
+  consumeWorkOrderPart:   (id, d)  => request(`/maintenance/work-orders/${id}/parts`, { method: 'POST', body: JSON.stringify(d) }),
+  getWorkOrderChecklistExecutions: (id) => request(`/maintenance/work-orders/${id}/checklist-executions`),
+  createWorkOrderChecklistExecution: (id, d) => request(`/maintenance/work-orders/${id}/checklist-executions`, { method: 'POST', body: JSON.stringify(d) }),
   getWoComments:          (id)     => request(`/maintenance/work-orders/${id}/comments`),
   addWoComment:           (id, c)  => request(`/maintenance/work-orders/${id}/comments`, { method: 'POST', body: JSON.stringify({ comment: c }) }),
   getSchedules:           ()       => request('/maintenance/schedules'),
@@ -489,6 +586,7 @@ export const api = {
   getIncidents:           (q = '') => request(`/maintenance/incidents${q}`),
   createIncident:         (data)   => request('/maintenance/incidents', { method: 'POST', body: JSON.stringify(data) }),
   updateIncident:         (id, d)  => request(`/maintenance/incidents/${id}`, { method: 'PUT', body: JSON.stringify(d) }),
+  createIncidentWorkOrder:(id, d = {}) => request(`/maintenance/incidents/${id}/work-order`, { method: 'POST', body: JSON.stringify(d) }),
   deleteIncident:         (id)     => request(`/maintenance/incidents/${id}`, { method: 'DELETE' }),
 
   // ─── Checklists ──────────────────────────────────────────────────────
@@ -497,7 +595,8 @@ export const api = {
   updateChecklist:        (id, d)      => request(`/maintenance/checklists/${id}`, { method: 'PUT', body: JSON.stringify(d) }),
   deleteChecklist:        (id)         => request(`/maintenance/checklists/${id}`, { method: 'DELETE' }),
   getChecklistItems:      (id)         => request(`/maintenance/checklists/${id}/items`),
-  addChecklistItem:       (id, label)  => request(`/maintenance/checklists/${id}/items`, { method: 'POST', body: JSON.stringify({ label }) }),
+  addChecklistItem:       (id, data)   => request(`/maintenance/checklists/${id}/items`, { method: 'POST', body: JSON.stringify(typeof data === 'string' ? { label: data } : data) }),
+  updateChecklistItem:    (clId, itId, d) => request(`/maintenance/checklists/${clId}/items/${itId}`, { method: 'PUT', body: JSON.stringify(d) }),
   deleteChecklistItem:    (clId, itId) => request(`/maintenance/checklists/${clId}/items/${itId}`, { method: 'DELETE' }),
 
   // ─── Budget Forecasting ───────────────────────────────────────────────────
@@ -509,11 +608,26 @@ export const api = {
   updateAssetBudgetFields: (id, data)    => request(`/budget/assets/${id}`, { method: 'PATCH', body: JSON.stringify(data) }),
 
   // ─── Reports ─────────────────────────────────────────────────────────────
-  getReportByDepartment: () => request('/reports/by-department'),
-  getReportByStatus:     () => request('/reports/by-status'),
-  getReportByCategory:   () => request('/reports/by-category'),
-  getEolForecast:        () => request('/reports/eol-forecast'),
-  getCostSummary:        () => request('/reports/cost-summary'),
+  getReportByDepartment: (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return request(`/reports/by-department${q ? '?' + q : ''}`);
+  },
+  getReportByStatus:     (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return request(`/reports/by-status${q ? '?' + q : ''}`);
+  },
+  getReportByCategory:   (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return request(`/reports/by-category${q ? '?' + q : ''}`);
+  },
+  getEolForecast:        (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return request(`/reports/eol-forecast${q ? '?' + q : ''}`);
+  },
+  getCostSummary:        (params = {}) => {
+    const q = new URLSearchParams(params).toString();
+    return request(`/reports/cost-summary${q ? '?' + q : ''}`);
+  },
 };
 
 export default api;

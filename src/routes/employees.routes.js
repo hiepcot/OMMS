@@ -19,6 +19,9 @@ function normalizeEmployeePayload(body, { partial = false } = {}) {
     'position',
     'department_id',
     'department_name',
+    'location_id',
+    'location_name',
+    'manager_employee_id',
     'start_date',
     'end_date',
     'status',
@@ -36,6 +39,9 @@ function normalizeEmployeePayload(body, { partial = false } = {}) {
   if (payload.position !== undefined) payload.position = payload.position || null;
   if (payload.department_id !== undefined) payload.department_id = payload.department_id || null;
   if (payload.department_name !== undefined) payload.department_name = payload.department_name || null;
+  if (payload.location_id !== undefined) payload.location_id = payload.location_id || null;
+  if (payload.location_name !== undefined) payload.location_name = payload.location_name || null;
+  if (payload.manager_employee_id !== undefined) payload.manager_employee_id = payload.manager_employee_id || null;
   if (payload.start_date !== undefined) payload.start_date = payload.start_date || null;
   if (payload.end_date !== undefined) payload.end_date = payload.end_date || null;
   if (payload.status === undefined && !partial) payload.status = 'Active';
@@ -57,13 +63,18 @@ function validateEmployeePayload(payload, { partial = false } = {}) {
 function selectEmployees(query) {
   return query
     .leftJoin('departments as d', 'employees.department_id', 'd.id')
+    .leftJoin('locations as l', 'employees.location_id', 'l.id')
     .leftJoin('users as u', 'employees.user_id', 'u.id')
+    .leftJoin('employees as manager', 'employees.manager_employee_id', 'manager.id')
     .select(
       'employees.*',
       'd.name as department_resolved_name',
+      'l.name as location_resolved_name',
       'u.name as user_name',
       'u.email as user_email',
       'u.status as user_status',
+      'manager.full_name as manager_name',
+      'manager.email as manager_email',
     );
 }
 
@@ -80,6 +91,36 @@ async function loadLinkableUser(trx, req, userId, factoryId) {
     .where({ id: userId, factory_id: factoryId })
     .whereNull('deleted_at')
     .first();
+}
+
+async function validateManager(trx, req, managerEmployeeId, factoryId, employeeId = null) {
+  if (!managerEmployeeId) return null;
+  if (employeeId && String(managerEmployeeId) === String(employeeId)) {
+    const err = new Error('Employee cannot be their own manager');
+    err.statusCode = 400;
+    throw err;
+  }
+  const manager = await factoryScope(trx('employees'), req)
+    .where({ id: managerEmployeeId, factory_id: factoryId })
+    .whereNull('deleted_at')
+    .first();
+  if (!manager) {
+    const err = new Error('Manager employee not found in this factory');
+    err.statusCode = 404;
+    throw err;
+  }
+  return manager;
+}
+
+async function validateScopedReference(trx, table, id, factoryId, label) {
+  if (!id) return null;
+  const row = await trx(table).where({ id, factory_id: factoryId }).first();
+  if (!row) {
+    const err = new Error(`${label} not found in target factory`);
+    err.statusCode = 404;
+    throw err;
+  }
+  return row;
 }
 
 router.get('/', async (req, res, next) => {
@@ -165,6 +206,7 @@ router.post('/', authorize(...WRITE_ROLES), async (req, res, next) => {
         err.statusCode = 404;
         throw err;
       }
+      await validateManager(trx, req, payload.manager_employee_id, targetFactoryId);
 
       const [created] = await trx('employees')
         .insert({
@@ -217,6 +259,7 @@ router.put('/:id', authorize(...WRITE_ROLES), async (req, res, next) => {
         err.statusCode = 404;
         throw err;
       }
+      await validateManager(trx, req, payload.manager_employee_id, existing.factory_id, existing.id);
 
       const updates = {
         ...payload,
@@ -253,6 +296,117 @@ router.put('/:id', authorize(...WRITE_ROLES), async (req, res, next) => {
     return res.json(updated);
   } catch (err) {
     if (err.code === '23505') return res.status(409).json({ error: 'Employee email or code already exists for this factory' });
+    return next(err);
+  }
+});
+
+router.post('/:id/transfer', authorize(...WRITE_ROLES), async (req, res, next) => {
+  try {
+    const existing = await loadScopedEmployee(req, req.params.id);
+    if (!existing) return res.status(404).json({ error: 'Employee not found' });
+
+    const targetFactoryId = req.user.role === 'SuperAdmin'
+      ? (req.body.factory_id || existing.factory_id)
+      : existing.factory_id;
+    if (req.user.role !== 'SuperAdmin' && req.body.factory_id && req.body.factory_id !== existing.factory_id) {
+      return res.status(403).json({ error: 'Only SuperAdmin can transfer employees between factories' });
+    }
+
+    const targetDepartmentId = req.body.department_id !== undefined ? (req.body.department_id || null) : existing.department_id;
+    const targetLocationId = req.body.location_id !== undefined ? (req.body.location_id || null) : existing.location_id;
+    const targetDepartmentName = req.body.department_name !== undefined ? (req.body.department_name || null) : existing.department_name;
+    const targetLocationName = req.body.location_name !== undefined ? (req.body.location_name || null) : existing.location_name;
+    const factoryChanged = String(targetFactoryId) !== String(existing.factory_id);
+
+    if (!factoryChanged
+      && String(targetDepartmentId || '') === String(existing.department_id || '')
+      && String(targetLocationId || '') === String(existing.location_id || '')
+      && targetDepartmentName === existing.department_name
+      && targetLocationName === existing.location_name) {
+      return res.status(400).json({ error: 'No transfer target changes provided' });
+    }
+
+    const transferred = await db.transaction(async (trx) => {
+      const [assetAssignmentCount] = await trx('asset_assignments')
+        .where({ employee_id: existing.id, status: 'Active', factory_id: existing.factory_id })
+        .whereNull('returned_at')
+        .count('id as count');
+      const [licenseAssignmentCount] = await trx('license_assignments')
+        .where({ employee_id: existing.id, status: 'Active', factory_id: existing.factory_id })
+        .whereNull('revoked_at')
+        .count('id as count');
+
+      if (factoryChanged && (Number(assetAssignmentCount.count) > 0 || Number(licenseAssignmentCount.count) > 0)) {
+        const err = new Error('Employee has active asset or license assignments; revoke or return them before factory transfer');
+        err.statusCode = 409;
+        throw err;
+      }
+
+      const department = await validateScopedReference(trx, 'departments', targetDepartmentId, targetFactoryId, 'Department');
+      const location = await validateScopedReference(trx, 'locations', targetLocationId, targetFactoryId, 'Location');
+
+      const updates = {
+        factory_id: targetFactoryId,
+        department_id: targetDepartmentId,
+        department_name: department?.name || targetDepartmentName,
+        location_id: targetLocationId,
+        location_name: location?.name || targetLocationName,
+        status: 'Transferred',
+        updated_at: new Date(),
+      };
+
+      const [row] = await factoryScope(trx('employees'), req)
+        .where({ id: existing.id })
+        .update(updates)
+        .returning('*');
+
+      if (row.user_id) {
+        await trx('users')
+          .where({ id: row.user_id })
+          .update({
+            factory_id: targetFactoryId,
+            department_id: targetDepartmentId,
+            updated_at: new Date(),
+          });
+      }
+
+      await trx('staff_roster')
+        .where({ employee_id: row.id })
+        .update({
+          factory_id: targetFactoryId,
+          department_name: updates.department_name,
+          status: 'Active',
+          updated_at: new Date(),
+        });
+
+      if (row.email) {
+        await trx('assets')
+          .where({ is_personnel: true, employee_email: row.email, factory_id: existing.factory_id })
+          .update({
+            factory_id: targetFactoryId,
+            department_id: targetDepartmentId,
+            location_id: targetLocationId,
+            current_status: 'Active',
+            updated_at: new Date(),
+          });
+      }
+
+      await logAudit({
+        req,
+        db: trx,
+        factoryId: targetFactoryId,
+        action: 'TRANSFER',
+        entityType: 'employee',
+        entityId: row.id,
+        oldValues: existing,
+        newValues: row,
+      });
+
+      return row;
+    });
+
+    return res.json({ success: true, employee: transferred });
+  } catch (err) {
     return next(err);
   }
 });

@@ -100,7 +100,9 @@ async function insertTransaction(trx, req, item, input) {
       reference_no: input.referenceNo || null,
       request_id: input.requestId || null,
       work_order_id: input.workOrderId || null,
+      maintenance_work_order_id: input.maintenanceWorkOrderId || null,
       purchase_order_id: input.purchaseOrderId || null,
+      goods_receipt_id: input.goodsReceiptId || null,
       reason: input.reason || null,
       performed_by: req.user?.id || null,
       transaction_date: new Date(),
@@ -224,6 +226,7 @@ async function reverseTransaction(req, transactionId, input = {}, conn = db) {
       requestId: original.request_id,
       purchaseOrderId: original.purchase_order_id,
       workOrderId: original.work_order_id,
+      goodsReceiptId: original.goods_receipt_id,
       reason,
     });
   });
@@ -231,6 +234,7 @@ async function reverseTransaction(req, transactionId, input = {}, conn = db) {
 
 module.exports = {
   mutateStock,
+  mutateStockInTransaction,
   recalculateBalances,
   reverseTransaction,
 };

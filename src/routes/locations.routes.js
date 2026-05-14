@@ -3,6 +3,7 @@ const db = require('../config/database');
 const { authenticate, authorize } = require('../middleware/auth');
 const { factoryScope } = require('../middleware/factory');
 const { logAudit } = require('../utils/helpers');
+const { ok, created, AppError } = require('../shared/errors');
 
 // Require auth for all routes
 router.use(authenticate);
@@ -11,7 +12,7 @@ router.use(authenticate);
 router.get('/', async (req, res, next) => {
   try {
     const locations = await factoryScope(db('locations'), req).orderBy('name');
-    res.json(locations);
+    return ok(res, locations);
   } catch (err) { next(err); }
 });
 
@@ -19,7 +20,7 @@ router.get('/', async (req, res, next) => {
 router.post('/', authorize('SuperAdmin', 'Admin'), async (req, res, next) => {
   try {
     const { name, building, floor } = req.body;
-    if (!name) return res.status(400).json({ error: 'Name is required' });
+    if (!name) throw AppError.badRequest('Name is required', 'NAME_REQUIRED');
 
     const targetFactoryId = req.body.factory_id || req.factoryId;
     const [loc] = await db('locations').insert({ name, building, floor, factory_id: targetFactoryId }).returning('*');
@@ -33,7 +34,7 @@ router.post('/', authorize('SuperAdmin', 'Admin'), async (req, res, next) => {
       newValues: loc,
     });
 
-    res.status(201).json(loc);
+    return created(res, loc);
   } catch (err) { next(err); }
 });
 
@@ -41,7 +42,7 @@ router.post('/', authorize('SuperAdmin', 'Admin'), async (req, res, next) => {
 router.put('/:id', authorize('SuperAdmin', 'Admin'), async (req, res, next) => {
   try {
     const existing = await factoryScope(db('locations'), req).where({ id: req.params.id }).first();
-    if (!existing) return res.status(404).json({ error: 'Location not found' });
+    if (!existing) throw AppError.notFound('Location not found');
 
     const updates = {};
     ['name', 'building', 'floor', 'factory_id'].forEach(f => {
@@ -60,7 +61,7 @@ router.put('/:id', authorize('SuperAdmin', 'Admin'), async (req, res, next) => {
       newValues: loc,
     });
 
-    res.json(loc);
+    return ok(res, loc);
   } catch (err) { next(err); }
 });
 
@@ -68,11 +69,11 @@ router.put('/:id', authorize('SuperAdmin', 'Admin'), async (req, res, next) => {
 router.delete('/:id', authorize('SuperAdmin', 'Admin'), async (req, res, next) => {
   try {
     const existing = await factoryScope(db('locations'), req).where({ id: req.params.id }).first();
-    if (!existing) return res.status(404).json({ error: 'Location not found' });
+    if (!existing) throw AppError.notFound('Location not found');
 
     const [{ count }] = await factoryScope(db('assets'), req).where({ location_id: req.params.id }).whereNull('deleted_at').count('id as count');
     if (parseInt(count) > 0) {
-      return res.status(400).json({ error: `Không thể xóa: ${count} tài sản đang ở vị trí này` });
+      throw AppError.badRequest(`Không thể xóa: ${count} tài sản đang ở vị trí này`, 'LOCATION_IN_USE');
     }
 
     await factoryScope(db('locations'), req).where({ id: req.params.id }).del();
@@ -86,7 +87,7 @@ router.delete('/:id', authorize('SuperAdmin', 'Admin'), async (req, res, next) =
       oldValues: existing,
     });
 
-    res.json({ message: 'Location deleted' });
+    return ok(res, { message: 'Location deleted' });
   } catch (err) { next(err); }
 });
 

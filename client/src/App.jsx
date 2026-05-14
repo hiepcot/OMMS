@@ -15,10 +15,12 @@ import Reports from './pages/Reports'
 import Licenses from './pages/Licenses'
 import Stock from './pages/Stock'
 import Items from './pages/Items'
+import QRScan from './pages/QRScan'
 import Login from './pages/Login'
 import Documents from './pages/Documents'
 import Maintenance from './pages/Maintenance'
 import Budget from './pages/Budget'
+import { routePermissions } from './permissions'
 
 function ProtectedRoute({ children, roles }) {
   const { user, loading } = useAuth()
@@ -47,6 +49,7 @@ export default function App() {
           <Route path="/inventory" element={<Inventory />} />
           <Route path="/items" element={<Items />} />
           <Route path="/stock" element={<Stock />} />
+          <Route path="/scan" element={<QRScan />} />
           <Route path="/assets/new" element={<AssetForm />} />
           <Route path="/assets/:id" element={<AssetDetail />} />
           <Route path="/assets/:id/edit" element={<AssetForm />} />
@@ -55,37 +58,37 @@ export default function App() {
           <Route path="/documents" element={<Documents />} />
           <Route path="/onboarding" element={<Navigate to="/requests" replace />} />
           <Route path="/import" element={
-            <ProtectedRoute roles={['SuperAdmin']}>
+            <ProtectedRoute roles={routePermissions['/import']}>
               <ImportWizard />
             </ProtectedRoute>
           } />
           <Route path="/users" element={
-            <ProtectedRoute roles={['SuperAdmin']}>
+            <ProtectedRoute roles={routePermissions['/users']}>
               <Users />
             </ProtectedRoute>
           } />
           <Route path="/settings" element={
-            <ProtectedRoute roles={['SuperAdmin']}>
+            <ProtectedRoute roles={routePermissions['/settings']}>
               <Settings />
             </ProtectedRoute>
           } />
           <Route path="/audit" element={
-            <ProtectedRoute roles={['SuperAdmin']}>
+            <ProtectedRoute roles={routePermissions['/audit']}>
               <AuditLog />
             </ProtectedRoute>
           } />
           <Route path="/reports" element={
-            <ProtectedRoute roles={['SuperAdmin', 'Admin', 'SuperUser']}>
+            <ProtectedRoute roles={routePermissions['/reports']}>
               <Reports />
             </ProtectedRoute>
           } />
           <Route path="/budget" element={
-            <ProtectedRoute roles={['SuperAdmin', 'Admin', 'SuperUser']}>
+            <ProtectedRoute roles={routePermissions['/budget']}>
               <Budget />
             </ProtectedRoute>
           } />
           <Route path="/licenses" element={
-            <ProtectedRoute roles={['SuperAdmin', 'Admin', 'SuperUser']}>
+            <ProtectedRoute roles={routePermissions['/licenses']}>
               <Licenses />
             </ProtectedRoute>
           } />

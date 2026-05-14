@@ -153,6 +153,46 @@ const MIGRATION_STATUS_PROBES = {
     columnProbe('asset_assignments', 'handover_confirmed_by'),
     indexProbe('idx_asset_assignments_handover_pending'),
   ],
+  '033_manager_employee_relationship.sql': [
+    columnProbe('employees', 'manager_employee_id'),
+    columnProbe('employee_requests', 'manager_employee_id'),
+    indexProbe('idx_employees_manager_employee'),
+    indexProbe('idx_employee_requests_manager_employee'),
+  ],
+  '034_employee_transfer_fields.sql': [
+    columnProbe('employees', 'location_id'),
+    columnProbe('employees', 'location_name'),
+    indexProbe('idx_employees_location'),
+  ],
+  '035_license_compliance_normalization.sql': [
+    tableProbe('software'),
+    tableProbe('license_entitlements'),
+    columnProbe('license_assignments', 'entitlement_id'),
+    columnProbe('license_assignments', 'software_id'),
+    indexProbe('idx_license_entitlements_factory_status'),
+  ],
+  '036_procurement_workflow.sql': [
+    tableProbe('purchase_requests'),
+    tableProbe('purchase_orders'),
+    tableProbe('goods_receipts'),
+    tableProbe('cost_centers'),
+    columnProbe('stock_transactions', 'goods_receipt_id'),
+    columnProbe('requests', 'purchase_request_id'),
+    columnProbe('work_orders', 'request_id'),
+  ],
+  '037_cmms_operational_hardening.sql': [
+    columnProbe('work_orders', 'incident_id'),
+    columnProbe('work_orders', 'downtime_minutes'),
+    columnProbe('incidents', 'work_order_id'),
+    columnProbe('checklist_items', 'item_type'),
+    tableProbe('maintenance_part_consumptions'),
+    columnProbe('stock_transactions', 'maintenance_work_order_id'),
+  ],
+  '038_reporting_schedules.sql': [
+    tableProbe('report_schedules'),
+    indexProbe('idx_report_schedules_factory_active'),
+    indexProbe('idx_report_schedules_due'),
+  ],
 };
 
 function tableProbe(table) {

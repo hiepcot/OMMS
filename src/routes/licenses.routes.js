@@ -26,6 +26,98 @@ function parseDetails(details) {
   try { return JSON.parse(details); } catch { return {}; }
 }
 
+function normalizeSoftwarePayload(body) {
+  return {
+    name: String(body.name || '').trim(),
+    vendor: body.vendor ? String(body.vendor).trim() : null,
+    version: body.version ? String(body.version).trim() : null,
+    category: body.category ? String(body.category).trim() : 'Software',
+    status: body.status || 'Active',
+    metadata: JSON.stringify(body.metadata || {}),
+  };
+}
+
+function normalizeEntitlementPayload(body) {
+  return {
+    software_id: body.software_id,
+    source_asset_id: body.source_asset_id || null,
+    entitlement_code: body.entitlement_code || null,
+    purchase_date: body.purchase_date || null,
+    seats_purchased: body.seats_purchased !== undefined ? parseInt(body.seats_purchased, 10) : 1,
+    expiry_date: body.expiry_date || null,
+    contract_number: body.contract_number || null,
+    vendor: body.vendor || null,
+    cost: body.cost !== undefined ? Number(body.cost) : 0,
+    currency: body.currency || 'USD',
+    status: body.status || 'Active',
+    notes: body.notes || null,
+    metadata: JSON.stringify(body.metadata || {}),
+  };
+}
+
+function csvEscape(value) {
+  if (value === null || value === undefined) return '';
+  const text = String(value);
+  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+async function getNormalizedComplianceRows(req) {
+  const entitlements = await factoryScope(db('license_entitlements as le'), req, 'le')
+    .join('software as s', 'le.software_id', 's.id')
+    .leftJoin(
+      db('license_assignments as la')
+        .where('status', 'Active')
+        .whereNull('revoked_at')
+        .select('entitlement_id')
+        .count('id as assigned_seats')
+        .groupBy('entitlement_id')
+        .as('assignments'),
+      'assignments.entitlement_id',
+      'le.id',
+    )
+    .whereNull('le.deleted_at')
+    .whereNull('s.deleted_at')
+    .select(
+      'le.id',
+      'le.factory_id',
+      'le.entitlement_code',
+      'le.seats_purchased',
+      'le.expiry_date',
+      'le.contract_number',
+      'le.cost',
+      'le.currency',
+      'le.status',
+      's.name as software_name',
+      's.vendor',
+      's.version',
+      's.category',
+      db.raw('COALESCE(assignments.assigned_seats, 0)::INTEGER as assigned_seats'),
+    )
+    .orderBy('le.expiry_date', 'asc');
+
+  const now = new Date();
+  return entitlements.map(row => {
+    const expiry = row.expiry_date ? new Date(row.expiry_date) : null;
+    const daysUntilExpiry = expiry ? Math.ceil((expiry - now) / (1000 * 60 * 60 * 24)) : null;
+    const totalSeats = parseInt(row.seats_purchased || 0, 10);
+    const assignedSeats = parseInt(row.assigned_seats || 0, 10);
+    let complianceStatus = 'compliant';
+    if (assignedSeats > totalSeats) complianceStatus = 'over_assigned';
+    else if (daysUntilExpiry !== null && daysUntilExpiry < 0) complianceStatus = 'expired';
+    else if (daysUntilExpiry !== null && daysUntilExpiry < 30) complianceStatus = 'expiring_soon';
+    else if (assignedSeats === 0) complianceStatus = 'unassigned';
+
+    return {
+      ...row,
+      totalSeats,
+      assignedSeats,
+      availableSeats: Math.max(totalSeats - assignedSeats, 0),
+      daysUntilExpiry,
+      complianceStatus,
+    };
+  });
+}
+
 // GET /api/licenses — Danh sách license với compliance info
 router.get('/', async (req, res, next) => {
   try {
@@ -221,6 +313,173 @@ router.get('/software-summary', async (req, res, next) => {
       .sort((a, b) => String(a.software_name || '').localeCompare(String(b.software_name || '')));
 
     res.json(summary);
+  } catch (err) { next(err); }
+});
+
+// GET /api/licenses/software - normalized software master
+router.get('/software', async (req, res, next) => {
+  try {
+    const { search, status } = req.query;
+    let query = factoryScope(db('software'), req, 'software')
+      .whereNull('deleted_at');
+
+    if (search) {
+      query = query.where(b => b
+        .where('name', 'ilike', `%${search}%`)
+        .orWhere('vendor', 'ilike', `%${search}%`)
+        .orWhere('version', 'ilike', `%${search}%`));
+    }
+    if (status) query = query.where('status', status);
+
+    const rows = await query.orderBy('name', 'asc').orderBy('version', 'asc');
+    res.json({ data: rows });
+  } catch (err) { next(err); }
+});
+
+// POST /api/licenses/software - create normalized software master record
+router.post('/software', authorize('SuperAdmin', 'Admin'), async (req, res, next) => {
+  try {
+    const payload = normalizeSoftwarePayload(req.body);
+    if (!payload.name) return res.status(400).json({ error: 'Software name is required' });
+
+    const [software] = await db('software')
+      .insert({
+        ...payload,
+        factory_id: req.factoryId,
+        created_by: req.user?.id || null,
+      })
+      .returning('*');
+
+    await logAudit({
+      req,
+      action: 'CREATE',
+      entityType: 'software',
+      entityId: software.id,
+      newValues: software,
+      factoryId: software.factory_id,
+    });
+
+    res.status(201).json(software);
+  } catch (err) {
+    if (err.code === '23505') return res.status(409).json({ error: 'Software already exists for this factory, vendor, and version' });
+    next(err);
+  }
+});
+
+// GET /api/licenses/entitlements - normalized license entitlements
+router.get('/entitlements', async (req, res, next) => {
+  try {
+    const rows = await factoryScope(db('license_entitlements as le'), req, 'le')
+      .join('software as s', 'le.software_id', 's.id')
+      .whereNull('le.deleted_at')
+      .whereNull('s.deleted_at')
+      .select(
+        'le.*',
+        's.name as software_name',
+        's.vendor as software_vendor',
+        's.version as software_version',
+        's.category as software_category',
+      )
+      .orderBy('le.expiry_date', 'asc');
+
+    res.json({ data: rows });
+  } catch (err) { next(err); }
+});
+
+// POST /api/licenses/entitlements - create normalized entitlement record
+router.post('/entitlements', authorize('SuperAdmin', 'Admin'), async (req, res, next) => {
+  try {
+    const payload = normalizeEntitlementPayload(req.body);
+    if (!payload.software_id) return res.status(400).json({ error: 'software_id is required' });
+    if (Number.isNaN(payload.seats_purchased) || payload.seats_purchased < 0) {
+      return res.status(400).json({ error: 'seats_purchased must be zero or greater' });
+    }
+
+    const software = await factoryScope(db('software'), req, 'software')
+      .where({ id: payload.software_id })
+      .whereNull('deleted_at')
+      .first();
+    if (!software) return res.status(404).json({ error: 'Software not found' });
+
+    const [entitlement] = await db('license_entitlements')
+      .insert({
+        ...payload,
+        factory_id: software.factory_id || req.factoryId,
+        created_by: req.user?.id || null,
+      })
+      .returning('*');
+
+    await logAudit({
+      req,
+      action: 'CREATE',
+      entityType: 'license_entitlement',
+      entityId: entitlement.id,
+      newValues: entitlement,
+      factoryId: entitlement.factory_id,
+    });
+
+    res.status(201).json(entitlement);
+  } catch (err) { next(err); }
+});
+
+// GET /api/licenses/compliance - normalized compliance dashboard data
+router.get('/compliance', async (req, res, next) => {
+  try {
+    const rows = await getNormalizedComplianceRows(req);
+    const stats = {
+      entitlements: rows.length,
+      totalSeats: rows.reduce((sum, row) => sum + row.totalSeats, 0),
+      assignedSeats: rows.reduce((sum, row) => sum + row.assignedSeats, 0),
+      availableSeats: rows.reduce((sum, row) => sum + row.availableSeats, 0),
+      overAssigned: rows.filter(row => row.complianceStatus === 'over_assigned').length,
+      expiringSoon: rows.filter(row => row.complianceStatus === 'expiring_soon').length,
+      expired: rows.filter(row => row.complianceStatus === 'expired').length,
+      unassigned: rows.filter(row => row.complianceStatus === 'unassigned').length,
+    };
+
+    res.json({ data: rows, stats });
+  } catch (err) { next(err); }
+});
+
+// GET /api/licenses/compliance/export - CSV export for normalized compliance
+router.get('/compliance/export', async (req, res, next) => {
+  try {
+    const rows = await getNormalizedComplianceRows(req);
+    const headers = [
+      'software_name',
+      'vendor',
+      'version',
+      'entitlement_code',
+      'total_seats',
+      'assigned_seats',
+      'available_seats',
+      'expiry_date',
+      'days_until_expiry',
+      'compliance_status',
+      'cost',
+      'currency',
+    ];
+    const csvRows = [
+      headers.join(','),
+      ...rows.map(row => [
+        row.software_name,
+        row.vendor,
+        row.version,
+        row.entitlement_code,
+        row.totalSeats,
+        row.assignedSeats,
+        row.availableSeats,
+        row.expiry_date,
+        row.daysUntilExpiry,
+        row.complianceStatus,
+        row.cost,
+        row.currency,
+      ].map(csvEscape).join(',')),
+    ];
+
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="license-compliance.csv"');
+    res.send(csvRows.join('\n'));
   } catch (err) { next(err); }
 });
 
